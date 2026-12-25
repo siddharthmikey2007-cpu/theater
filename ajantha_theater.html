@@ -1348,6 +1348,17 @@
       #vc-seat-dock .vsd-close { width: 52px; height: 26px; margin-top: 1px; padding: 0 4px; font-size: 9.5px; }
     }
   </style>
+  <style id="vc-zero-lag-css">
+    @media (max-width: 900px), (pointer: coarse) {
+      *, *::before, *::after {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+    }
+    #vc-seat-dock, #vc-top-mute-btn, .top-nav-bar a, .top-nav-bar button, #theater-name-pill {
+      will-change: auto;
+    }
+  </style>
 </head>
 <body>
 
@@ -1648,13 +1659,21 @@
     };
 
     let MAT = {};
+    let seatFabricInstMeshes = [];
+    let seatPickMeshes = [];
+    const _seatColorTmp = new THREE.Color();
 
     init();
 
     function init() {
+      window.__IS_MOBILE_VIEW = (
+        window.innerWidth <= 900 ||
+        (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+        /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+      );
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x0a0d12);
-      scene.fog = new THREE.FogExp2(0x0a0d12, 0.006);
+      if (!window.__IS_MOBILE_VIEW) scene.fog = new THREE.FogExp2(0x0a0d12, 0.006);
 
       function overviewFovForViewport() {
         const aspect = window.innerWidth / Math.max(1, window.innerHeight);
@@ -1678,9 +1697,10 @@
       });
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.shadowMap.enabled = false;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, (window.innerWidth <= 900 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) ? 1.0 : 1.25));
+      renderer.shadowMap.autoUpdate = false;
+      renderer.setPixelRatio(window.__IS_MOBILE_VIEW ? Math.min(window.devicePixelRatio || 1, 0.85) : Math.min(window.devicePixelRatio || 1, 1.1));
       renderer.outputEncoding = THREE.sRGBEncoding;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMapping = window.__IS_MOBILE_VIEW ? THREE.LinearToneMapping : THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.10;
       document.getElementById('canvas-container').appendChild(renderer.domElement);
 
@@ -1717,6 +1737,27 @@
       setTimeout(() => {
         document.getElementById('loading-overlay').classList.add('hidden');
       }, 750);
+
+
+      // Deep lag-free GPU pass: strip heavy bump/roughness maps on mobile & cap anisotropy
+      (function optimizeSceneMaterials() {
+        const isMob = !!window.__IS_MOBILE_VIEW;
+        const maxAniso = isMob ? 1 : Math.min(2, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 1);
+        const seen = new Set();
+        scene.traverse(function (obj) {
+          if (!obj.material) return;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach(function (m) {
+            if (!m || seen.has(m)) return;
+            seen.add(m);
+            if (m.map) { m.map.anisotropy = maxAniso; }
+            if (isMob) {
+              if (m.bumpMap) { m.bumpMap = null; m.needsUpdate = true; }
+              if (m.roughnessMap) { m.roughnessMap = null; m.needsUpdate = true; }
+            }
+          });
+        });
+      })();
 
       setupEventListeners();
       animate();
@@ -2517,86 +2558,81 @@
       hemisphereLightRef = new THREE.HemisphereLight(0x8fb8e8, 0x1c1714, 0.28);
       scene.add(hemisphereLightRef);
 
-      // Ceiling house downlights
-      [[-11.5, 13.8, -16], [11.5, 13.8, -16], [-11.5, 13.8, -3], [11.5, 13.8, -3], [-11.5, 13.8, 10], [11.5, 13.8, 10], [-11.5, 13.8, 19], [11.5, 13.8, 19]].forEach(p => {
-        const light = new THREE.PointLight(0xdfeeff, 0.52, 34, 1.65);
+      const isMobile = !!window.__IS_MOBILE_VIEW;
+
+      (isMobile ? [[0, 14.2, -1.0]] : [[0, 14.0, -9.0], [0, 14.0, 12.0]]).forEach(p => {
+        const baseI = isMobile ? 1.55 : 1.15;
+        const light = new THREE.PointLight(0xdfeeff, baseI, 68, 1.25);
         light.position.set(p[0], p[1], p[2]);
         scene.add(light);
-        allPointLights.push({ light, baseIntensity: 0.52, kind: 'house' });
+        allPointLights.push({ light, baseIntensity: baseI, kind: 'house' });
       });
 
-      // Primary screen bounce light (casts movie light onto front/mid seats)
-      screenSpillRef = new THREE.PointLight(0x9ec8ff, 1.80, 72, 1.18);
+      screenSpillRef = new THREE.PointLight(0x9ec8ff, 1.95, 76, 1.15);
       screenSpillRef.position.set(0, CFG.screenY + 0.4, CFG.screenZ + 4.8);
       scene.add(screenSpillRef);
-      allPointLights.push({ light: screenSpillRef, baseIntensity: 1.20, kind: 'spill' });
+      allPointLights.push({ light: screenSpillRef, baseIntensity: 1.30, kind: 'spill' });
 
-      // Secondary mid-hall bounce (represents screen glow reflecting off ceiling onto middle rows)
-      screenMidBounceRef = new THREE.PointLight(0x8eb8ec, 0.94, 58, 1.3);
-      screenMidBounceRef.position.set(0, 12.4, -4.0);
+      screenMidBounceRef = new THREE.PointLight(0x8eb8ec, 0.96, 62, 1.25);
+      screenMidBounceRef.position.set(0, 12.4, -2.0);
       scene.add(screenMidBounceRef);
 
-      // Subtle rear-hall bounce so back rows (A–H) stay clearly visible in movie Dark mode
-      screenRearBounceRef = new THREE.PointLight(0x7ea6dc, 0.66, 52, 1.35);
-      screenRearBounceRef.position.set(0, 13.6, 13.5);
-      scene.add(screenRearBounceRef);
+      if (!isMobile) {
+        screenRearBounceRef = new THREE.PointLight(0x7ea6dc, 0.72, 56, 1.3);
+        screenRearBounceRef.position.set(0, 13.6, 13.5);
+        scene.add(screenRearBounceRef);
+        [-1, 1].forEach(side => {
+          const w = new THREE.PointLight(0xbfd8ff, 0.85, 42, 1.35);
+          w.position.set(side * (CFG.wallX - 2.4), 9.6, 2);
+          scene.add(w);
+          allPointLights.push({ light: w, baseIntensity: 0.85, kind: 'wall' });
+        });
+      } else {
+        screenRearBounceRef = null;
+      }
 
-      // Side wall accent wash lights
-      [-22, -14, -6, 2, 10, 18].forEach(z => {
-        const l = new THREE.PointLight(0xbfd8ff, 0.48, 26, 1.7);
-        l.position.set(-CFG.wallX + 1.8, 9.6, z);
-        scene.add(l);
-        allPointLights.push({ light: l, baseIntensity: 0.48, kind: 'wall' });
-
-        const r = new THREE.PointLight(0xbfd8ff, 0.48, 26, 1.7);
-        r.position.set(CFG.wallX - 1.8, 9.6, z);
-        scene.add(r);
-        allPointLights.push({ light: r, baseIntensity: 0.48, kind: 'wall' });
-      });
-
-      // Warm amber low-level aisle step lights along central staircase (real theater safety glow)
-      [3, 12, 21].forEach(rIdx => {
+      (isMobile ? [12] : [6, 18]).forEach(rIdx => {
         const z = rowZForIndex(rIdx) + 0.7;
         const y = rowElevationForIndex(rIdx) + 1.15;
-        const stepLight = new THREE.PointLight(0xff9f32, 0.55, 13, 1.6);
+        const stepLight = new THREE.PointLight(0xff9f32, isMobile ? 0.75 : 0.62, 22, 1.45);
         stepLight.position.set(0, y, z);
         scene.add(stepLight);
         aisleStepLights.push(stepLight);
       });
 
-      // Subtle red EXIT sign spill lights on left & right walls
-      [-1, 1].forEach(side => {
-        const ex = new THREE.PointLight(0xff2820, 0.75, 16, 1.5);
-        ex.position.set(side * (CFG.wallX - 1.2), 4.4, 12.0);
-        scene.add(ex);
-        exitSignLights.push(ex);
-      });
+      if (!isMobile) {
+        [-1, 1].forEach(side => {
+          const ex = new THREE.PointLight(0xff2820, 0.75, 18, 1.5);
+          ex.position.set(side * (CFG.wallX - 1.2), 4.4, 12.0);
+          scene.add(ex);
+          exitSignLights.push(ex);
+        });
+      }
     }
 
     function createFightModeElements() {
-      const fightPositions = [
-        [-12, 6, -23], [12, 6, -23],
-        [-6, 8, -24], [6, 8, -24],
-        [0, 10, -22],
-        [-14, 12, -6], [14, 12, -6],
-        [-8, 12, 8], [8, 12, 8]
-      ];
+      const isMobile = !!window.__IS_MOBILE_VIEW;
+      const fightPositions = isMobile
+        ? [[0, 9, -20], [0, 12, 4]]
+        : [[-10, 8, -22], [10, 8, -22], [0, 12, 4]];
 
       fightPositions.forEach((p, i) => {
-        const light = new THREE.PointLight(0xff2020, 0, 36, 1.6);
+        const light = new THREE.PointLight(0xff2020, 0, 48, 1.4);
         light.position.set(p[0], p[1], p[2]);
         scene.add(light);
-        fightLights.push({ light, base: p, phase: i * 0.7 });
+        fightLights.push({ light, base: p, phase: i * 0.9 });
       });
 
-      for (let i = 0; i < 4; i++) {
-        const spot = new THREE.SpotLight(0xff3333, 0, 60, 0.55, 0.7, 1.2);
-        const x = -12 + i * 8;
-        spot.position.set(x, CFG.ceilingY - 1, -19);
-        spot.target.position.set(x * 0.5, 1.0, -23);
-        scene.add(spot);
-        scene.add(spot.target);
-        fightBeams.push({ spot, phase: i * 1.4, x });
+      if (!isMobile) {
+        for (let i = 0; i < 2; i++) {
+          const spot = new THREE.SpotLight(0xff3333, 0, 64, 0.58, 0.7, 1.2);
+          const x = i === 0 ? -9 : 9;
+          spot.position.set(x, CFG.ceilingY - 1, -19);
+          spot.target.position.set(x * 0.4, 1.0, -23);
+          scene.add(spot);
+          scene.add(spot.target);
+          fightBeams.push({ spot, phase: i * 1.8, x });
+        }
       }
     }
 
@@ -2624,8 +2660,8 @@
 
     function createDemoReelCanvas() {
       demoCanvas = document.createElement('canvas');
-      demoCanvas.width = 960;
-      demoCanvas.height = 402;
+      demoCanvas.width = window.__IS_MOBILE_VIEW ? 480 : 640;
+      demoCanvas.height = window.__IS_MOBILE_VIEW ? 270 : 360;
       demoCtx = demoCanvas.getContext('2d');
       drawDemoReelFrame(0);
       demoTex = new THREE.CanvasTexture(demoCanvas);
@@ -2793,7 +2829,7 @@
 
     function updateDemoReel(now) {
       if (!usingDemoReel || !demoPlaying || !demoTex || document.hidden) return;
-      if (now - lastDemoDrawMs < (window.innerWidth <= 900 ? 66 : 42)) return; // ~24fps smooth cinema reel
+      if (now - lastDemoDrawMs < (window.__IS_MOBILE_VIEW ? 85 : 52)) return; // ~24fps smooth cinema reel
       const dt = lastDemoDrawMs ? Math.min(0.12, (now - lastDemoDrawMs) / 1000) : 0.042;
       lastDemoDrawMs = now;
       const speed = speeds[speedIndex] || 1;
@@ -3316,7 +3352,7 @@
         const rowZ = rowZForIndex(r);
 
         const slabTopY = elevation;
-        const slabBottomY = Math.max(0, elevation - CFG.rowHeightDifference - 0.08);
+        const slabBottomY = 0; // solid down to floor — zero empty space below seats
         const slabHeight = Math.max(0.08, slabTopY - slabBottomY);
 
         const slab = new THREE.Mesh(
@@ -3566,56 +3602,86 @@
     function generateSeats() {
       const cushionGeo = new THREE.BoxGeometry(0.94, 0.24, 0.84);
       const cushionFrontGeo = new THREE.BoxGeometry(0.92, 0.12, 0.18);
-
       const backLowerGeo = new THREE.BoxGeometry(0.94, 0.72, 0.22);
       const backTopGeo = new THREE.BoxGeometry(0.94, 0.2, 0.2);
       const headrestGeo = new THREE.BoxGeometry(0.78, 0.22, 0.16);
       const backShellGeo = new THREE.BoxGeometry(0.76, 0.76, 0.05);
-
       const baseGeo = new THREE.BoxGeometry(0.84, 0.3, 0.72);
       const armGeo = new THREE.BoxGeometry(0.12, 0.42, 0.86);
       const armTopGeo = new THREE.BoxGeometry(0.16, 0.1, 0.88);
-      const cupGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.055, 10);
+      const cupGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.055, window.__IS_MOBILE_VIEW ? 6 : 8);
+
+      let totalSeats = 0;
+      for (let r = 0; r < ROW_PLAN.length; r++) {
+        totalSeats += ROW_PLAN[r].left + (ROW_PLAN[r].frontBlock ? 0 : ROW_PLAN[r].right);
+      }
+
+      const baseFabricMat = MAT.seatStateMats[SEAT_AVAILABLE].clone();
+      baseFabricMat.color.setHex(0xffffff);
+      baseFabricMat.emissive.setHex(0x132033);
+      baseFabricMat.emissiveIntensity = currentSeatEmissiveIntensity;
+      MAT.instancedSeatFabric = baseFabricMat;
+
+      const cushionInst = new THREE.InstancedMesh(cushionGeo, baseFabricMat, totalSeats);
+      const cushionFrontInst = new THREE.InstancedMesh(cushionFrontGeo, baseFabricMat, totalSeats);
+      const backLowerInst = new THREE.InstancedMesh(backLowerGeo, baseFabricMat, totalSeats);
+      const backTopInst = new THREE.InstancedMesh(backTopGeo, baseFabricMat, totalSeats);
+      const headrestInst = new THREE.InstancedMesh(headrestGeo, MAT.seatHeadrest, totalSeats);
+      const backShellInst = new THREE.InstancedMesh(backShellGeo, MAT.seatBackShell, totalSeats);
+      const baseInst = new THREE.InstancedMesh(baseGeo, MAT.seatBase, totalSeats);
+      const armInst = new THREE.InstancedMesh(armGeo, MAT.seatArm, totalSeats * 2);
+      const armTopInst = new THREE.InstancedMesh(armTopGeo, MAT.seatArmTop, totalSeats * 2);
+      const cupInst = new THREE.InstancedMesh(cupGeo, MAT.seatArmTop, totalSeats * 2);
+
+      seatFabricInstMeshes = [cushionInst, cushionFrontInst, backLowerInst, backTopInst];
+      seatPickMeshes = [cushionInst, backLowerInst];
+
+      const parentMat = new THREE.Matrix4();
+      const localMat = new THREE.Matrix4();
+      const finalMat = new THREE.Matrix4();
+      const qIdentity = new THREE.Quaternion();
+      const qRotY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+      const qBackLower = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.04);
+      const qBackTop = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.16);
+      const qBackShell = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.06);
+      const vOne = new THREE.Vector3(1, 1, 1);
+      const vScale = new THREE.Vector3(0.84, 0.84, 0.84);
+      const seatScale = 0.84;
+
+      function putPart(inst, idx, lx, ly, lz, quat) {
+        localMat.compose(new THREE.Vector3(lx, ly, lz), quat || qIdentity, vOne);
+        finalMat.multiplyMatrices(parentMat, localMat);
+        inst.setMatrixAt(idx, finalMat);
+      }
 
       let seatCount = 0;
-
       for (let r = 0; r < ROW_PLAN.length; r++) {
         const def = ROW_PLAN[r];
         const elevation = rowElevationForIndex(r);
         const rowZ = rowZForIndex(r);
         const seatZ = rowZ + CFG.platformDepth * 0.58;
         const rowLetter = def.letter;
-
         const xs = [];
 
         if (def.frontBlock) {
           const n = def.left;
           const totalW = (n - 1) * CFG.seatSpacingX;
-          for (let i = 0; i < n; i++) {
-            xs.push(-totalW / 2 + i * CFG.seatSpacingX);
-          }
+          for (let i = 0; i < n; i++) xs.push(-totalW / 2 + i * CFG.seatSpacingX);
         } else {
           const nL = def.left;
           const nR = def.right;
           const aisleHalf = CFG.centralAisleWidth / 2;
           const leftWidth = (nL - 1) * CFG.seatSpacingX;
-          const rightWidth = (nR - 1) * CFG.seatSpacingX;
           const leftStart = -aisleHalf - 0.5 - leftWidth;
           const rightStart = aisleHalf + 0.5;
-
-          for (let i = 0; i < nL; i++) {
-            xs.push(leftStart + i * CFG.seatSpacingX);
-          }
-          for (let i = 0; i < nR; i++) {
-            xs.push(rightStart + i * CFG.seatSpacingX);
-          }
+          for (let i = 0; i < nL; i++) xs.push(leftStart + i * CFG.seatSpacingX);
+          for (let i = 0; i < nR; i++) xs.push(rightStart + i * CFG.seatSpacingX);
         }
 
         for (let i = 0; i < xs.length; i++) {
           const x = xs[i];
           const seatNumber = i + 1;
           const seatId = `${rowLetter}${seatNumber}`;
-
           let section;
           if (def.frontBlock) {
             if (x < -3.8) section = 'Left';
@@ -3631,120 +3697,79 @@
           else if (physicalRowIndex < 14) { ticketCategory = 'Middle'; price = 180; }
           else { ticketCategory = 'Back'; price = 250; }
 
-          const seatGroup = new THREE.Group();
-
-          const cushion = new THREE.Mesh(cushionGeo, MAT.seatStateMats[SEAT_AVAILABLE]);
-          cushion.position.y = 0.5;
-          seatGroup.add(cushion);
-
-          const cushionFront = new THREE.Mesh(cushionFrontGeo, MAT.seatStateMats[SEAT_AVAILABLE]);
-          cushionFront.position.set(0, 0.56, 0.4);
-          seatGroup.add(cushionFront);
-
-          const backLower = new THREE.Mesh(backLowerGeo, MAT.seatStateMats[SEAT_AVAILABLE]);
-          backLower.position.set(0, 0.96, -0.38);
-          backLower.rotation.x = -0.04;
-          seatGroup.add(backLower);
-
-          const backTop = new THREE.Mesh(backTopGeo, MAT.seatStateMats[SEAT_AVAILABLE]);
-          backTop.position.set(0, 1.38, -0.44);
-          backTop.rotation.x = -0.16;
-          seatGroup.add(backTop);
-
-          const headrest = new THREE.Mesh(headrestGeo, MAT.seatHeadrest);
-          headrest.position.set(0, 1.54, -0.45);
-          seatGroup.add(headrest);
-
-          const backShell = new THREE.Mesh(backShellGeo, MAT.seatBackShell);
-          backShell.position.set(0, 1.02, -0.51);
-          backShell.rotation.x = -0.06;
-          seatGroup.add(backShell);
-
-          const base = new THREE.Mesh(baseGeo, MAT.seatBase);
-          base.position.y = 0.22;
-          seatGroup.add(base);
-
-          const armL = new THREE.Mesh(armGeo, MAT.seatArm);
-          armL.position.set(-0.55, 0.66, 0);
-          seatGroup.add(armL);
-          const armR = new THREE.Mesh(armGeo, MAT.seatArm);
-          armR.position.set(0.55, 0.66, 0);
-          seatGroup.add(armR);
-
-          const armTopL = new THREE.Mesh(armTopGeo, MAT.seatArmTop);
-          armTopL.position.set(-0.55, 0.88, 0);
-          seatGroup.add(armTopL);
-          const armTopR = new THREE.Mesh(armTopGeo, MAT.seatArmTop);
-          armTopR.position.set(0.55, 0.88, 0);
-          seatGroup.add(armTopR);
-
-          const cupL = new THREE.Mesh(cupGeo, MAT.seatArmTop);
-          cupL.position.set(-0.55, 0.93, 0.3);
-          seatGroup.add(cupL);
-          const cupR = new THREE.Mesh(cupGeo, MAT.seatArmTop);
-          cupR.position.set(0.55, 0.93, 0.3);
-          seatGroup.add(cupR);
-
-          const seatScale = 0.84;
-          seatGroup.scale.setScalar(seatScale);
-          seatGroup.position.set(x, elevation + 0.13, seatZ);
-          seatGroup.rotation.y = Math.PI;
-
           const seatWorldX = x;
           const seatWorldY = elevation + 0.13;
           const seatWorldZ = seatZ;
 
+          parentMat.compose(new THREE.Vector3(seatWorldX, seatWorldY, seatWorldZ), qRotY, vScale);
+          putPart(cushionInst, seatCount, 0, 0.5, 0);
+          putPart(cushionFrontInst, seatCount, 0, 0.56, 0.4);
+          putPart(backLowerInst, seatCount, 0, 0.96, -0.38, qBackLower);
+          putPart(backTopInst, seatCount, 0, 1.38, -0.44, qBackTop);
+          putPart(headrestInst, seatCount, 0, 1.54, -0.45);
+          putPart(backShellInst, seatCount, 0, 1.02, -0.51, qBackShell);
+          putPart(baseInst, seatCount, 0, 0.22, 0);
+          putPart(armInst, seatCount * 2, -0.55, 0.66, 0);
+          putPart(armInst, seatCount * 2 + 1, 0.55, 0.66, 0);
+          putPart(armTopInst, seatCount * 2, -0.55, 0.88, 0);
+          putPart(armTopInst, seatCount * 2 + 1, 0.55, 0.88, 0);
+          putPart(cupInst, seatCount * 2, -0.55, 0.93, 0.3);
+          putPart(cupInst, seatCount * 2 + 1, 0.55, 0.93, 0.3);
+
           const seed = (r * 37 + i * 91) % 1000;
-          const microX = Math.sin(seed * 1.7) * 0.03;
-          const microY = Math.cos(seed * 2.3) * 0.022;
-          const microZ = Math.sin(seed * 3.1) * 0.022;
+          const eyeX = seatWorldX + Math.sin(seed * 1.7) * 0.03;
+          const eyeY = seatWorldY + 1.22 * seatScale + Math.cos(seed * 2.3) * 0.022;
+          const eyeZ = seatWorldZ + 0.24 * seatScale + Math.sin(seed * 3.1) * 0.022;
 
-          const eyeX = seatWorldX + microX;
-          const eyeY = seatWorldY + 1.22 * seatScale + microY;
-          const eyeZ = seatWorldZ + 0.24 * seatScale + microZ;
-
-          seatGroup.userData = {
-            isSeat: true,
-            seatId, row: rowLetter, seatNumber, section,
-            category: ticketCategory, price,
-            seatMeshes: [cushion, cushionFront, backLower, backTop],
-            elevation: elevation, rowIndex: r,
-            worldX: seatWorldX,
-            worldY: seatWorldY,
-            worldZ: seatWorldZ,
-            eyeX, eyeY, eyeZ,
-            lookAt: new THREE.Vector3(0, CFG.screenY, CFG.screenZ + 0.18),
-            microSeed: seed
+          const seatGroup = {
+            userData: {
+              isSeat: true,
+              instanceIndex: seatCount,
+              seatId, row: rowLetter, seatNumber, section,
+              category: ticketCategory, price,
+              elevation, rowIndex: r,
+              worldX: seatWorldX, worldY: seatWorldY, worldZ: seatWorldZ,
+              eyeX, eyeY, eyeZ,
+              lookAt: new THREE.Vector3(0, CFG.screenY, CFG.screenZ + 0.18),
+              microSeed: seed
+            }
           };
-
-          setSeatColor(seatGroup, SEAT_AVAILABLE);
-          scene.add(seatGroup);
-
-          seats.push(seatGroup);
-          seatData.push(seatGroup.userData);
 
           if (Math.random() < 0.12) {
             seatGroup.userData.isBooked = true;
             setSeatColor(seatGroup, SEAT_BOOKED);
           } else {
             seatGroup.userData.isBooked = false;
+            setSeatColor(seatGroup, SEAT_AVAILABLE);
           }
 
+          seats.push(seatGroup);
+          seatData.push(seatGroup.userData);
           seatCount++;
         }
       }
 
-      console.log(`Generated ${seatCount} seats.`);
+      [cushionInst, cushionFrontInst, backLowerInst, backTopInst,
+       headrestInst, backShellInst, baseInst, armInst, armTopInst, cupInst].forEach(inst => {
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        inst.frustumCulled = false;
+        scene.add(inst);
+      });
+
+      console.log(`Generated ${seatCount} instanced seats (10 draw calls).`);
       document.getElementById('total-seats-display').textContent = seatCount;
     }
 
     function setSeatColor(seatGroup, color) {
       const data = seatGroup.userData;
       data.currentColor = color;
-      const mat = MAT.seatStateMats && MAT.seatStateMats[color];
-      if (!mat || !data.seatMeshes) return;
-      for (let i = 0; i < data.seatMeshes.length; i++) {
-        data.seatMeshes[i].material = mat;
+      const idx = data.instanceIndex;
+      if (idx === undefined || !seatFabricInstMeshes.length) return;
+      _seatColorTmp.setHex(color);
+      for (let i = 0; i < seatFabricInstMeshes.length; i++) {
+        seatFabricInstMeshes[i].setColorAt(idx, _seatColorTmp);
+        if (seatFabricInstMeshes[i].instanceColor) seatFabricInstMeshes[i].instanceColor.needsUpdate = true;
       }
     }
 
@@ -3792,7 +3817,7 @@
       const screenDistance = seatEye.distanceTo(screenAim);
       controls.minDistance = 0.15;
       controls.maxDistance = Math.max(2, screenDistance * 1.15);
-      controls.maxPolarAngle = Math.PI * 0.92;
+      controls.maxPolarAngle = Math.PI * 0.58; // keep view strictly above seats & floor
       controls.enablePan = false;
       controls.rotateSpeed = 0.34;
       controls.zoomSpeed = 0.55;
@@ -4227,11 +4252,10 @@
       mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(mouse, camera);
-      const intersects = raycaster.intersectObjects(seats, true);
-      if (intersects.length > 0) {
-        let obj = intersects[0].object;
-        while (obj.parent && !obj.userData.isSeat) obj = obj.parent;
-        if (obj.userData.isSeat) handleSeatClick(obj);
+      const intersects = raycaster.intersectObjects(seatPickMeshes, false);
+      if (intersects.length > 0 && intersects[0].instanceId !== undefined) {
+        const obj = seats[intersects[0].instanceId];
+        if (obj && obj.userData.isSeat) handleSeatClick(obj);
       }
     }
 
@@ -4241,11 +4265,10 @@
       mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(mouse, camera);
-      const intersects = raycaster.intersectObjects(seats, true);
-      if (intersects.length > 0) {
-        let obj = intersects[0].object;
-        while (obj.parent && !obj.userData.isSeat) obj = obj.parent;
-        if (obj.userData.isSeat) {
+      const intersects = raycaster.intersectObjects(seatPickMeshes, false);
+      if (intersects.length > 0 && intersects[0].instanceId !== undefined) {
+        const obj = seats[intersects[0].instanceId];
+        if (obj && obj.userData.isSeat) {
           if (inSeatPOV && currentPOVSeat === obj) exitSeatPOV();
           else enterSeatPOV(obj);
         }
@@ -4437,6 +4460,7 @@
         MAT.seatStateMats[SEAT_SELECTED].emissiveIntensity = p.seatEm + 0.14;
         MAT.seatStateMats[SEAT_FAVORITE].emissiveIntensity = p.seatEm + 0.14;
       }
+      if (MAT.instancedSeatFabric) MAT.instancedSeatFabric.emissiveIntensity = p.seatEm;
       if (MAT.seatHeadrest) {
         MAT.seatHeadrest.emissive.setHex(p.headrestEm);
         MAT.seatHeadrest.emissiveIntensity = p.headrestEmInt;
@@ -4449,7 +4473,7 @@
       const video = document.getElementById('cinema-video');
       const source = usingDemoReel ? demoCanvas : (!videoSampleBlocked && video && video.readyState >= 2 ? video : null);
 
-      if (source && now - lastVideoSampleTime > (window.innerWidth <= 900 ? 380 : 240)) {
+      if (source && now - lastVideoSampleTime > (window.__IS_MOBILE_VIEW ? 550 : 320)) {
         lastVideoSampleTime = now;
         try {
           videoSampleCtx.drawImage(source, 0, 0, 8, 8);
@@ -4491,7 +4515,7 @@
       screenSpillRef.color.copy(currentSpillColor);
       if (screenMidBounceRef) screenMidBounceRef.color.copy(currentSpillColor);
       if (screenRearBounceRef) {
-        screenRearBounceRef.color.copy(currentSpillColor).lerp(new THREE.Color(0x90b4e0), 0.4);
+        if (screenRearBounceRef) screenRearBounceRef.color.copy(currentSpillColor).lerp(new THREE.Color(0x90b4e0), 0.4);
       }
 
       if (isDark) {
@@ -4549,12 +4573,29 @@
         }
       }
 
+      // Keep camera & look-target strictly ABOVE the stepped seating floor (never below seats!)
+      let _minFloorY = 0;
+      for (let _r = 0; _r < ROW_PLAN.length; _r++) {
+        const _rz = rowZForIndex(_r);
+        if (camera.position.z >= _rz && camera.position.z <= _rz + CFG.platformDepth) {
+          _minFloorY = rowElevationForIndex(_r);
+          break;
+        }
+      }
       camera.position.x = THREE.MathUtils.clamp(camera.position.x, -CFG.wallX + 0.9, CFG.wallX - 0.9);
-      camera.position.y = THREE.MathUtils.clamp(camera.position.y, 1.0, CFG.ceilingY - 0.8);
+      camera.position.y = THREE.MathUtils.clamp(camera.position.y, _minFloorY + 1.15, CFG.ceilingY - 0.8);
       camera.position.z = THREE.MathUtils.clamp(camera.position.z, CFG.screenZ + 1.8, CFG.backWallZ - 1.2);
 
+      let _minTargetY = 0;
+      for (let _r = 0; _r < ROW_PLAN.length; _r++) {
+        const _rz = rowZForIndex(_r);
+        if (controls.target.z >= _rz && controls.target.z <= _rz + CFG.platformDepth) {
+          _minTargetY = rowElevationForIndex(_r);
+          break;
+        }
+      }
       controls.target.x = THREE.MathUtils.clamp(controls.target.x, -CFG.wallX + 1.2, CFG.wallX - 1.2);
-      controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.5, CFG.ceilingY - 1.0);
+      controls.target.y = THREE.MathUtils.clamp(controls.target.y, _minTargetY + 0.5, CFG.ceilingY - 1.0);
       controls.target.z = THREE.MathUtils.clamp(controls.target.z, CFG.screenZ + 0.2, CFG.backWallZ - 1.0);
 
       renderer.render(scene, camera);
