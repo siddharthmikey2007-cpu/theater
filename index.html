@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Karur 3D Virtual Cinema — Interactive Theater Viewer</title>
+  <meta name="description" content="Explore photorealistic 3D movie theater interiors for Ajantha Theater, Kalaiarangam Theatre, Thinnappa Theatre, Thinnappa Screen 2, Ellora Theatre, Amutha Theatre, Kavithalaya Theatre, and Ponamutha Theatre. View-only interactive auditoriums featuring dark screening mode, 3D cinema projectors, volumetric beams, row LEDs, and live screen runner.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <style id="replace-only-style">
+    [data-reset-poster], [data-reset-video] { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark">3D</span>
+        <span>Virtual Cinema</span>
+      </a>
+      <button id="menu-toggle" class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      <nav id="site-nav" class="site-nav" aria-label="Primary Navigation">
+        <a href="#theaters">Theaters</a>
+        <a href="#projector">Projector &amp; Screen</a>
+        <a href="#controls">View Controls</a>
+        <button id="admin-nav-btn" class="admin-nav-btn" type="button">Admin Login</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-backdrop" aria-hidden="true">
+        <img src="assets/kalaiarangam_preview.jpg" alt="">
+      </div>
+      <div class="container hero-content">
+        <p class="eyebrow">Interactive 3D View Only</p>
+        <h1>Step Inside the Cinema Hall Before Showtime</h1>
+        <p class="hero-lead">
+          Walk through Ajantha Theater, Kalaiarangam Theatre, Thinnappa Theatre, Thinnappa Screen 2, Ellora Theatre, Amutha Theatre, Kavithalaya Theatre, and Ponamutha Theatre in real-time 3D. Every hall opens in realistic movie-running dark mode with row LED strips, movie-reactive cove lights, a working rear 3D projector beam, and a built-in screen runner for any video file.
+        </p>
+        <div class="hero-actions">
+          <a href="ajantha_theater.html" id="hero-open-ajantha" class="btn btn-primary">Ajantha 3D</a>
+          <a href="kalaiarangam_theater.html" id="hero-open-kalaiarangam" class="btn btn-secondary">Kalaiarangam 3D</a>
+          <a href="thinnappa_theater.html" id="hero-open-thinnappa" class="btn btn-secondary">Thinnappa 3D</a>
+          <a href="thinnappa_screen2_theater.html" id="hero-open-thinnappa2" class="btn btn-secondary">Thinnappa 2 3D</a>
+          <a href="ellora_theater.html" id="hero-open-ellora" class="btn btn-secondary">Ellora 3D</a>
+          <a href="amutha_theater.html" id="hero-open-amutha" class="btn btn-secondary">Amutha 3D</a>
+          <a href="kavithalaya_theater.html" id="hero-open-kavithalaya" class="btn btn-secondary">Kavithalaya 3D</a>
+          <a href="ponamutha_theater.html" id="hero-open-ponamutha" class="btn btn-secondary">Ponamutha 3D</a>
+        </div>
+        <div class="hero-meta">
+          <div class="meta-item">
+            <span class="meta-label">Experience</span>
+            <span class="meta-value">3D View Only (No Booking)</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Halls Available</span>
+            <span class="meta-value">8 Full Auditoriums</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Projection</span>
+            <span class="meta-value">3D Booth + Live Screen Runner</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="theaters" class="section">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Select an Auditorium</p>
+          <h2>Explore All 8 Theaters</h2>
+          <p>Switch seamlessly between halls from inside any viewer. Every auditorium features calibrated dark movie lighting that keeps every seat row clearly visible.</p>
+        </div>
+
+        <div class="admin-banner" id="admin-banner">
+          <div class="admin-banner-info">
+            <strong>Admin Mode Active</strong> — You can update any theater&rsquo;s <strong>Movie Poster</strong>, <strong>Now Showing Title</strong>, and <strong>Screen Video</strong> below or inside any 3D hall.
+          </div>
+          <div class="admin-banner-actions">
+            <button type="button" id="admin-pass-btn" class="btn-sm">Change Password</button>
+            <button type="button" id="admin-logout-btn" class="btn-sm danger">Logout</button>
+          </div>
+        </div>
+
+        <div class="theater-grid">
+          <article class="theater-card" id="card-ajantha">
+            <div class="card-media">
+              <img src="assets/ajantha_preview.jpg" alt="Ajantha Theater 3D interior showing midnight blue acoustic ceiling, amber-lit center aisle stairs, and curved screen">
+              <div class="poster-chip" data-poster-chip="ajantha">
+                <img src="" alt="Movie Poster">
+                <div class="poster-chip-text">
+                  <span class="poster-chip-kicker">Now Showing</span>
+                  <span class="poster-chip-title">Built-in 3D Demo Reel</span>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+              <span class="card-tag">Auditorium 01</span>
+              <h3>Ajantha Theater</h3>
+              <p class="card-desc">
+                Wide 1.92:1 rectangular hall with two-tone ivory &amp; charcoal seats, overhead Atmos ceiling speakers, full-row amber LED strips, movie-reactive ceiling coves, and a big 2.39:1 CinemaScope screen.
+              </p>
+              <ul class="spec-list">
+                <li>
+                  <span class="spec-key">Seating Rows</span>
+                  <span class="spec-val">Rows A–Z · 499 Seats</span>
+                </li>
+                <li>
+                  <span class="spec-key">Screen Ratio</span>
+                  <span class="spec-val">2.39:1 Concave Scope</span>
+                </li>
+                <li>
+                  <span class="spec-key">Cinema Lights</span>
+                  <span class="spec-val">Row LEDs + Movie Coves</span>
+                </li>
+                <li>
+                  <span class="spec-key">Lighting Mode</span>
+                  <span class="spec-val">Movie Dark / Normal / Bright</span>
+                </li>
+              </ul>
+              <div class="admin-card-controls" data-admin-card="ajantha">
+                <label>Admin Media Controls</label>
+                <div class="admin-title-row">
+                  <input type="text" placeholder="Now Showing movie title..." data-title-input="ajantha">
+                  <button type="button" class="btn-sm" data-save-title="ajantha">Save Title</button>
+                </div>
+                <div class="admin-btn-row">
+                  <button type="button" class="btn-sm" data-upload-poster="ajantha">🖼 Change Poster</button>
+                  <button type="button" class="btn-sm danger" data-reset-poster="ajantha">Reset Poster</button>
+                  <button type="button" class="btn-sm" data-upload-video="ajantha">🎬 Change Screen Video</button>
+                  <button type="button" class="btn-sm danger" data-reset-video="ajantha">Reset Video</button>
+                </div>
+                <div class="admin-video-status" data-video-status="ajantha">Screen: Built-in Demo Reel</div>
+              </div>
+              <div class="card-cta">
+                <a href="ajantha_theater.html" id="open-ajantha-card" class="btn btn-primary">Open 3D View</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="theater-card" id="card-kalaiarangam">
+            <div class="card-media">
+              <img src="assets/kalaiarangam_preview.jpg" alt="Kalaiarangam Theatre 3D interior showing pleated warm gold walls, dark wooden stage deck, dual aisles, and wide curved screen">
+              <div class="poster-chip" data-poster-chip="kalaiarangam">
+                <img src="" alt="Movie Poster">
+                <div class="poster-chip-text">
+                  <span class="poster-chip-kicker">Now Showing</span>
+                  <span class="poster-chip-title">Built-in 3D Demo Reel</span>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+              <span class="card-tag">Auditorium 02</span>
+              <h3>Kalaiarangam Theatre</h3>
+              <p class="card-desc">
+                Exact 16-row (A–P, 530-seat) hall with matte charcoal-black seats, pleated gold acoustic walls, dark wood stage deck, dual aisles, full-row LED strips, movie-reactive gold coves, and a wide 2.39:1 concave screen.
+              </p>
+              <ul class="spec-list">
+                <li>
+                  <span class="spec-key">Seating Layout</span>
+                  <span class="spec-val">Exact A–P · 530 Seats</span>
+                </li>
+                <li>
+                  <span class="spec-key">Screen Ratio</span>
+                  <span class="spec-val">2.39:1 Concave Scope</span>
+                </li>
+                <li>
+                  <span class="spec-key">Cinema Lights</span>
+                  <span class="spec-val">Row LEDs + Movie Coves</span>
+                </li>
+                <li>
+                  <span class="spec-key">Lighting Mode</span>
+                  <span class="spec-val">Movie Dark / Normal / Bright</span>
+                </li>
+              </ul>
+              <div class="admin-card-controls" data-admin-card="kalaiarangam">
+                <label>Admin Media Controls</label>
+                <div class="admin-title-row">
+                  <input type="text" placeholder="Now Showing movie title..." data-title-input="kalaiarangam">
+                  <button type="button" class="btn-sm" data-save-title="kalaiarangam">Save Title</button>
+                </div>
+                <div class="admin-btn-row">
+                  <button type="button" class="btn-sm" data-upload-poster="kalaiarangam">🖼 Change Poster</button>
+                  <button type="button" class="btn-sm danger" data-reset-poster="kalaiarangam">Reset Poster</button>
+                  <button type="button" class="btn-sm" data-upload-video="kalaiarangam">🎬 Change Screen Video</button>
+                  <button type="button" class="btn-sm danger" data-reset-video="kalaiarangam">Reset Video</button>
+                </div>
+                <div class="admin-video-status" data-video-status="kalaiarangam">Screen: Built-in Demo Reel</div>
+              </div>
+              <div class="card-cta">
+                <a href="kalaiarangam_theater.html" id="open-kalaiarangam-card" class="btn btn-primary">Open 3D View</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="theater-card" id="card-thinnappa">
+            <div class="card-media">
+              <img src="assets/thinnappa_preview.jpg" alt="Thinnappa Theatre 3D interior showing two-tone cognac and charcoal diamond-quilted seats, dark marble walkway, backlit walnut wall panels, dual amber staircases, and wide curved screen">
+              <div class="poster-chip" data-poster-chip="thinnappa">
+                <img src="" alt="Movie Poster">
+                <div class="poster-chip-text">
+                  <span class="poster-chip-kicker">Now Showing</span>
+                  <span class="poster-chip-title">Built-in 3D Demo Reel</span>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+              <span class="card-tag">Auditorium 03</span>
+              <h3>Thinnappa Theatre</h3>
+              <p class="card-desc">
+                19-row (A–S, 532-seat) hall with cognac &amp; charcoal diamond-quilted seats, veined marble walkway, backlit walnut panels, full-row amber LED strips, movie-reactive coves, and a 2.31:1 concave screen.
+              </p>
+              <ul class="spec-list">
+                <li>
+                  <span class="spec-key">Seating Layout</span>
+                  <span class="spec-val">Rows A–S · 532 Seats</span>
+                </li>
+                <li>
+                  <span class="spec-key">Screen Ratio</span>
+                  <span class="spec-val">2.31:1 Concave Scope</span>
+                </li>
+                <li>
+                  <span class="spec-key">Cinema Lights</span>
+                  <span class="spec-val">Row LEDs + Movie Coves</span>
+                </li>
+                <li>
+                  <span class="spec-key">Lighting Mode</span>
+                  <span class="spec-val">Movie Dark / Normal / Bright</span>
+                </li>
+              </ul>
+              <div class="admin-card-controls" data-admin-card="thinnappa">
+                <label>Admin Media Controls</label>
+                <div class="admin-title-row">
+                  <input type="text" placeholder="Now Showing movie title..." data-title-input="thinnappa">
+                  <button type="button" class="btn-sm" data-save-title="thinnappa">Save Title</button>
+                </div>
+                <div class="admin-btn-row">
+                  <button type="button" class="btn-sm" data-upload-poster="thinnappa">🖼 Change Poster</button>
+                  <button type="button" class="btn-sm danger" data-reset-poster="thinnappa">Reset Poster</button>
+                  <button type="button" class="btn-sm" data-upload-video="thinnappa">🎬 Change Screen Video</button>
+                  <button type="button" class="btn-sm danger" data-reset-video="thinnappa">Reset Video</button>
+                </div>
+                <div class="admin-video-status" data-video-status="thinnappa">Screen: Built-in Demo Reel</div>
+              </div>
+              <div class="card-cta">
+                <a href="thinnappa_theater.html" id="open-thinnappa-card" class="btn btn-primary">Open 3D View</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="theater-card" id="card-ellora">
+            <div class="card-media">
+              <img src="assets/ellora_preview.jpg" alt="Ellora Theatre 3D interior showing amber-orange and black-shell seats, burgundy ribbed walls, emerald and violet vertical neon strips, overhead Atmos speakers, and slightly curved 2.39:1 screen">
+              <div class="poster-chip" data-poster-chip="ellora">
+                <img src="" alt="Movie Poster">
+                <div class="poster-chip-text">
+                  <span class="poster-chip-kicker">Now Showing</span>
+                  <span class="poster-chip-title">Built-in 3D Demo Reel</span>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+              <span class="card-tag">Auditorium 04</span>
+              <h3>Ellora Theatre</h3>
+              <p class="card-desc">
+                22-row (A–V, 354-seat) hall with amber &amp; black-shell seats, burgundy ribbed walls, emerald &amp; violet vertical neon tubes, overhead Atmos speakers, row LEDs, movie-reactive coves, and a slightly curved 2.39:1 screen.
+              </p>
+              <ul class="spec-list">
+                <li>
+                  <span class="spec-key">Seating Layout</span>
+                  <span class="spec-val">Rows A–V · 354 Seats</span>
+                </li>
+                <li>
+                  <span class="spec-key">Screen Ratio</span>
+                  <span class="spec-val">2.39:1 Concave Scope</span>
+                </li>
+                <li>
+                  <span class="spec-key">Cinema Lights</span>
+                  <span class="spec-val">Row LEDs + Neon + Coves</span>
+                </li>
+                <li>
+                  <span class="spec-key">Lighting Mode</span>
+                  <span class="spec-val">Movie Dark / Normal / Bright</span>
+                </li>
+              </ul>
+              <div class="admin-card-controls" data-admin-card="ellora">
+                <label>Admin Media Controls</label>
+                <div class="admin-title-row">
+                  <input type="text" placeholder="Now Showing movie title..." data-title-input="ellora">
+                  <button type="button" class="btn-sm" data-save-title="ellora">Save Title</button>
+                </div>
+                <div class="admin-btn-row">
+                  <button type="button" class="btn-sm" data-upload-poster="ellora">🖼 Change Poster</button>
+                  <button type="button" class="btn-sm danger" data-reset-poster="ellora">Reset Poster</button>
+                  <button type="button" class="btn-sm" data-upload-video="ellora">🎬 Change Screen Video</button>
+                  <button type="button" class="btn-sm danger" data-reset-video="ellora">Reset Video</button>
+                </div>
+                <div class="admin-video-status" data-video-status="ellora">Screen: Built-in Demo Reel</div>
+              </div>
+              <div class="card-cta">
+                <a href="ellora_theater.html" id="open-ellora-card" class="btn btn-primary">Open 3D View</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="theater-card" id="card-amutha">
+            <div class="card-media">
+              <img src="assets/amutha_preview.jpg" alt="Amutha Theatre 3D interior showing crimson-red plush black-shell seats, vermilion-red grid acoustic walls with angled cantilevered wing, dual blue-tinted staircases, warm-gold ceiling spotlight clusters, and slightly curved 2.39:1 screen">
+              <div class="poster-chip" data-poster-chip="amutha">
+                <img src="" alt="Movie Poster">
+                <div class="poster-chip-text">
+                  <span class="poster-chip-kicker">Now Showing</span>
+                  <span class="poster-chip-title">Built-in 3D Demo Reel</span>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+              <span class="card-tag">Auditorium 05</span>
+              <h3>Amutha Theatre</h3>
+              <p class="card-desc">
+                19-row (A–S, 432-seat) hall with crimson plush black-shell seats, vermilion-red grid acoustic walls, cantilevered mid-wall wing, dual blue-lit staircases, ceiling spotlight clusters, full-row amber LEDs, movie-reactive coves, and a slightly curved 2.39:1 screen.
+              </p>
+              <ul class="spec-list">
+                <li>
+                  <span class="spec-key">Seating Layout</span>
+                  <span class="spec-val">Rows A–S · 432 Seats</span>
+                </li>
+                <li>
+                  <span class="spec-key">Screen Ratio</span>
+                  <span class="spec-val">2.39:1 Concave Scope</span>
+                </li>
+                <li>
+                  <span class="spec-key">Cinema Lights</span>
+                  <span class="spec-val">Row LEDs + Blue Stairs + Coves</span>
+                </li>
+                <li>
+                  <span class="spec-key">Lighting Mode</span>
+                  <span class="spec-val">Movie Dark / Normal / Bright</span>
+                </li>
+              </ul>
+              <div class="admin-card-controls" data-admin-card="amutha">
+                <label>Admin Media Controls</label>
+                <div class="admin-title-row">
+                  <input type="text" placeholder="Now Showing movie title..." data-title-input="amutha">
+                  <button type="button" class="btn-sm" data-save-title="amutha">Save Title</button>
+                </div>
+                <div class="admin-btn-row">
+                  <button type="button" class="btn-sm" data-upload-poster="amutha">🖼 Change Poster</button>
+                  <button type="button" class="btn-sm danger" data-reset-poster="amutha">Reset Poster</button>
+                  <button type="button" class="btn-sm" data-upload-video="amutha">🎬 Change Screen Video</button>
+                  <button type="button" class="btn-sm danger" data-reset-video="amutha">Reset Video</button>
+                </div>
+                <div class="admin-video-status" data-video-status="amutha">Screen: Built-in Demo Reel</div>
+              </div>
+              <div class="card-cta">
+                <a href="amutha_theater.html" id="open-amutha-card" class="btn btn-primary">Open 3D View</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="theater-card" id="card-thinnappa2">
+            <div class="card-media">
+              <img src="assets/thinnappa_screen2_preview.jpg" alt="Thinnappa Screen 2 3D interior showing royal navy seats with gold T emblem, first-row quilted leather sleeping loungers, Art-Deco navy and backlit gold honeycomb panels, marble staircase, and curved 2.39:1 screen">
+              <div class="poster-chip" data-poster-chip="thinnappa_screen2">
+                <img src="" alt="Movie Poster">
+                <div class="poster-chip-text">
+                  <span class="poster-chip-kicker">Now Showing</span>
+                  <span class="poster-chip-title">Built-in 3D Demo Reel</span>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+              <span class="card-tag">Auditorium 06</span>
+              <h3>Thinnappa Screen 2</h3>
+              <p class="card-desc">
+                11-row (171-seat) Art-Deco lounge featuring 11 front-row quilted leather sleeping loungers, royal navy plush seats with gold &ldquo;T&rdquo; emblems, backlit gold honeycomb columns, marble staircase, and a 2.39:1 concave screen.
+              </p>
+              <ul class="spec-list">
+                <li>
+                  <span class="spec-key">Seating Layout</span>
+                  <span class="spec-val">11 Front Sleepers + 160 Navy</span>
+                </li>
+                <li>
+                  <span class="spec-key">Screen Ratio</span>
+                  <span class="spec-val">2.39:1 Concave Scope</span>
+                </li>
+                <li>
+                  <span class="spec-key">Cinema Lights</span>
+                  <span class="spec-val">Gold Panels + Marble Stairs</span>
+                </li>
+                <li>
+                  <span class="spec-key">Lighting Mode</span>
+                  <span class="spec-val">Movie Dark / Normal / Bright</span>
+                </li>
+              </ul>
+              <div class="admin-card-controls" data-admin-card="thinnappa_screen2">
+                <label>Admin Media Controls</label>
+                <div class="admin-title-row">
+                  <input type="text" placeholder="Now Showing movie title..." data-title-input="thinnappa_screen2">
+                  <button type="button" class="btn-sm" data-save-title="thinnappa_screen2">Save Title</button>
+                </div>
+                <div class="admin-btn-row">
+                  <button type="button" class="btn-sm" data-upload-poster="thinnappa_screen2">🖼 Change Poster</button>
+                  <button type="button" class="btn-sm danger" data-reset-poster="thinnappa_screen2">Reset Poster</button>
+                  <button type="button" class="btn-sm" data-upload-video="thinnappa_screen2">🎬 Change Screen Video</button>
+                  <button type="button" class="btn-sm danger" data-reset-video="thinnappa_screen2">Reset Video</button>
+                </div>
+                <div class="admin-video-status" data-video-status="thinnappa_screen2">Screen: Built-in Demo Reel</div>
+              </div>
+              <div class="card-cta">
+                <a href="thinnappa_screen2_theater.html" id="open-thinnappa2-card" class="btn btn-primary">Open 3D View</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="theater-card" id="card-kavithalaya">
+            <div class="card-media">
+              <img src="assets/kavithalaya_preview.jpg" alt="Kavithalaya Theatre 3D interior showing olive-taupe quilted plush seats, diamond-quilted champagne-gold acoustic walls with inverted-L warm gold light coves, wood-bronze stage, and curved 2.39:1 screen">
+              <div class="poster-chip" data-poster-chip="kavithalaya">
+                <img src="" alt="Movie Poster">
+                <div class="poster-chip-text">
+                  <span class="poster-chip-kicker">Now Showing</span>
+                  <span class="poster-chip-title">Built-in 3D Demo Reel</span>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+              <span class="card-tag">Auditorium 07</span>
+              <h3>Kavithalaya Theatre</h3>
+              <p class="card-desc">
+                13-row (A–M, 334-seat) hall with olive-taupe quilted plush seats, champagne-gold diamond acoustic walls, inverted-L recessed wall coves, wood-bronze stage, dual lit staircases, row LEDs, and a 2.39:1 concave screen.
+              </p>
+              <ul class="spec-list">
+                <li>
+                  <span class="spec-key">Seating Layout</span>
+                  <span class="spec-val">Rows A–M · 334 Seats</span>
+                </li>
+                <li>
+                  <span class="spec-key">Screen Ratio</span>
+                  <span class="spec-val">2.39:1 Concave Scope</span>
+                </li>
+                <li>
+                  <span class="spec-key">Cinema Lights</span>
+                  <span class="spec-val">Inverted-L Coves + Row LEDs</span>
+                </li>
+                <li>
+                  <span class="spec-key">Lighting Mode</span>
+                  <span class="spec-val">Movie Dark / Normal / Bright</span>
+                </li>
+              </ul>
+              <div class="admin-card-controls" data-admin-card="kavithalaya">
+                <label>Admin Media Controls</label>
+                <div class="admin-title-row">
+                  <input type="text" placeholder="Now Showing movie title..." data-title-input="kavithalaya">
+                  <button type="button" class="btn-sm" data-save-title="kavithalaya">Save Title</button>
+                </div>
+                <div class="admin-btn-row">
+                  <button type="button" class="btn-sm" data-upload-poster="kavithalaya">🖼 Change Poster</button>
+                  <button type="button" class="btn-sm danger" data-reset-poster="kavithalaya">Reset Poster</button>
+                  <button type="button" class="btn-sm" data-upload-video="kavithalaya">🎬 Change Screen Video</button>
+                  <button type="button" class="btn-sm danger" data-reset-video="kavithalaya">Reset Video</button>
+                </div>
+                <div class="admin-video-status" data-video-status="kavithalaya">Screen: Built-in Demo Reel</div>
+              </div>
+              <div class="card-cta">
+                <a href="kavithalaya_theater.html" id="open-kavithalaya-card" class="btn btn-primary">Open 3D View</a>
+              </div>
+            </div>
+          </article>
+
+          <article class="theater-card" id="card-ponamutha">
+            <div class="card-media">
+              <img src="assets/ponamutha_preview.jpg" alt="Ponamutha Theatre 3D interior showing burgundy velvet plush seats, light-gray tiled central aisle, gray damask upper walls with emerald green under-ledge LEDs, ceiling fans, and curved 2.39:1 screen">
+              <div class="poster-chip" data-poster-chip="ponamutha">
+                <img src="" alt="Movie Poster">
+                <div class="poster-chip-text">
+                  <span class="poster-chip-kicker">Now Showing</span>
+                  <span class="poster-chip-title">Built-in 3D Demo Reel</span>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+              <span class="card-tag">Auditorium 08</span>
+              <h3>Ponamutha Theatre</h3>
+              <p class="card-desc">
+                15-row (A–O, 304-seat) hall with burgundy velvet seats, light-gray central aisle, damask acoustic walls, emerald-green under-ledge wall LEDs, floral-lattice coffered ceiling, ceiling &amp; wall fans, and a 2.39:1 concave screen.
+              </p>
+              <ul class="spec-list">
+                <li>
+                  <span class="spec-key">Seating Layout</span>
+                  <span class="spec-val">Rows A–O · 304 Seats</span>
+                </li>
+                <li>
+                  <span class="spec-key">Screen Ratio</span>
+                  <span class="spec-val">2.39:1 Concave Scope</span>
+                </li>
+                <li>
+                  <span class="spec-key">Cinema Lights</span>
+                  <span class="spec-val">Green Wall LEDs + Row LEDs</span>
+                </li>
+                <li>
+                  <span class="spec-key">Lighting Mode</span>
+                  <span class="spec-val">Movie Dark / Normal / Bright</span>
+                </li>
+              </ul>
+              <div class="admin-card-controls" data-admin-card="ponamutha">
+                <label>Admin Media Controls</label>
+                <div class="admin-title-row">
+                  <input type="text" placeholder="Now Showing movie title..." data-title-input="ponamutha">
+                  <button type="button" class="btn-sm" data-save-title="ponamutha">Save Title</button>
+                </div>
+                <div class="admin-btn-row">
+                  <button type="button" class="btn-sm" data-upload-poster="ponamutha">🖼 Change Poster</button>
+                  <button type="button" class="btn-sm danger" data-reset-poster="ponamutha">Reset Poster</button>
+                  <button type="button" class="btn-sm" data-upload-video="ponamutha">🎬 Change Screen Video</button>
+                  <button type="button" class="btn-sm danger" data-reset-video="ponamutha">Reset Video</button>
+                </div>
+                <div class="admin-video-status" data-video-status="ponamutha">Screen: Built-in Demo Reel</div>
+              </div>
+              <div class="card-cta">
+                <a href="ponamutha_theater.html" id="open-ponamutha-card" class="btn btn-primary">Open 3D View</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="projector" class="section">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Cinema Projection System</p>
+          <h2>Real 3D Projector &amp; Live Screen Runner</h2>
+          <p>All eight theaters include a physical projection booth centered on the rear wall, casting a live volumetric light beam straight onto the curved cinema screen.</p>
+        </div>
+
+        <div class="feature-split">
+          <div class="feature-col">
+            <div class="feature-num">01</div>
+            <h3>Rear Projection Booth</h3>
+            <p>Each auditorium houses a detailed 3D cinema projector behind a recessed glass port window with glowing lens optics and status LEDs. Select the <strong>Projector</strong> camera view inside any hall to inspect it up close.</p>
+          </div>
+          <div class="feature-col">
+            <div class="feature-num">02</div>
+            <h3>Volumetric Light Beam</h3>
+            <p>A soft additive light frustum and drifting dust motes extend from the projector lens to the four corners of the curved screen, dynamically matching the active frame color and dimming smoothly when house lights come up.</p>
+          </div>
+          <div class="feature-col">
+            <div class="feature-num">03</div>
+            <h3>Built-In Screen Runner</h3>
+            <p>An animated cinema demo reel runs automatically on load so the screen is always alive. Click <strong>Load Video</strong> in the bottom Screen Runner bar to project any local MP4, WebM, or MOV video file directly onto the screen.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="controls" class="section">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Inside the Viewer</p>
+          <h2>Simple Viewing Controls</h2>
+          <p>Built strictly for exploring the auditorium architecture, seat sightlines, and screen projection experience.</p>
+        </div>
+
+        <div class="controls-grid">
+          <div class="control-item">
+            <h4>Camera Presets</h4>
+            <p>Jump between Overview, Screen, Projector Booth, First / Middle / Last Row, Side Views, Top Down, and 360° Orbit.</p>
+          </div>
+          <div class="control-item">
+            <h4>Sit in Any Seat</h4>
+            <p>Double-click any seat to preview the exact eye-level sightline toward the curved cinema screen and step row by row.</p>
+          </div>
+          <div class="control-item">
+            <h4>Row LEDs &amp; Movie Coves</h4>
+            <p>Every hall features full-row amber LED step lights and linear ceiling cove ribbons that gently react to the active movie frame in Dark mode.</p>
+          </div>
+          <div class="control-item">
+            <h4>Hide / Open Nav</h4>
+            <p>Use the top-left <strong>Hide Nav</strong> button inside any theater to clear all floating panels for an unobstructed fullscreen view.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Virtual Cinema 3D — Interactive Auditorium View Only</span>
+      <div class="footer-links">
+        <a href="ajantha_theater.html">Ajantha</a>
+        <a href="kalaiarangam_theater.html">Kalaiarangam</a>
+        <a href="thinnappa_theater.html">Thinnappa</a>
+        <a href="thinnappa_screen2_theater.html">Thinnappa 2</a>
+        <a href="ellora_theater.html">Ellora</a>
+        <a href="amutha_theater.html">Amutha</a>
+        <a href="kavithalaya_theater.html">Kavithalaya</a>
+        <a href="ponamutha_theater.html">Ponamutha</a>
+        <a href="#top">Back to Top</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const menuBtn = document.getElementById('menu-toggle');
+    const siteNav = document.getElementById('site-nav');
+    if (menuBtn && siteNav) {
+      menuBtn.addEventListener('click', () => {
+        const isOpen = siteNav.classList.toggle('open');
+        menuBtn.setAttribute('aria-expanded', String(isOpen));
+        menuBtn.textContent = isOpen ? 'Close' : 'Menu';
+      });
+      siteNav.querySelectorAll('a').forEach(link => {
+        link.addEventListener('click', () => {
+          siteNav.classList.remove('open');
+          menuBtn.setAttribute('aria-expanded', 'false');
+          menuBtn.textContent = 'Menu';
+        });
+      });
+    }
+  </script>
+
+  <input type="file" id="admin-poster-input" accept="image/*" style="display:none;">
+  <input type="file" id="admin-video-input" accept="video/*" style="display:none;">
+
+  <div class="vc-modal" id="admin-login-modal" role="dialog" aria-modal="true" aria-labelledby="admin-login-title">
+    <div class="vc-modal-box">
+      <h3 id="admin-login-title">Admin Login</h3>
+      <p class="vc-modal-sub">Sign in as Admin to change theater movie posters and screen videos.</p>
+      <form id="admin-login-form">
+        <div class="vc-field">
+          <label for="admin-user-input">Username</label>
+          <input id="admin-user-input" type="text" autocomplete="username" required value="admin">
+        </div>
+        <div class="vc-field">
+          <label for="admin-pass-input">Password</label>
+          <input id="admin-pass-input" type="password" autocomplete="current-password" required placeholder="Enter admin password">
+        </div>
+        <div class="vc-error" id="admin-login-error"></div>
+        <div class="vc-modal-actions">
+          <button type="button" class="btn-sm" id="admin-login-cancel">Cancel</button>
+          <button type="submit" class="btn-sm" style="background:var(--accent-brass);color:#0b0a08;border-color:var(--accent-brass);">Login</button>
+        </div>
+      </form>
+      <div class="vc-hint">Default credentials: <strong>admin</strong> / <strong>admin123</strong> (changeable after login).</div>
+    </div>
+  </div>
+
+  <div class="vc-modal" id="admin-pass-modal" role="dialog" aria-modal="true" aria-labelledby="admin-pass-title">
+    <div class="vc-modal-box">
+      <h3 id="admin-pass-title">Change Admin Password</h3>
+      <p class="vc-modal-sub">Update the admin password stored in this browser.</p>
+      <form id="admin-pass-form">
+        <div class="vc-field">
+          <label for="cur-pass-input">Current Password</label>
+          <input id="cur-pass-input" type="password" required>
+        </div>
+        <div class="vc-field">
+          <label for="new-pass-input">New Password</label>
+          <input id="new-pass-input" type="password" minlength="4" required>
+        </div>
+        <div class="vc-error" id="admin-pass-error"></div>
+        <div class="vc-modal-actions">
+          <button type="button" class="btn-sm" id="admin-pass-cancel">Cancel</button>
+          <button type="submit" class="btn-sm" style="background:var(--accent-brass);color:#0b0a08;border-color:var(--accent-brass);">Update</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="admin_store.js"></script>
+  <script>
+    (function () {
+      const THEATER_IDS = ['ajantha', 'kalaiarangam', 'thinnappa', 'ellora', 'amutha', 'thinnappa_screen2', 'kavithalaya', 'ponamutha'];
+      const adminNavBtn = document.getElementById('admin-nav-btn');
+      const loginModal = document.getElementById('admin-login-modal');
+      const loginForm = document.getElementById('admin-login-form');
+      const loginErr = document.getElementById('admin-login-error');
+      const passModal = document.getElementById('admin-pass-modal');
+      const passForm = document.getElementById('admin-pass-form');
+      const passErr = document.getElementById('admin-pass-error');
+      const posterInput = document.getElementById('admin-poster-input');
+      const videoInput = document.getElementById('admin-video-input');
+      let pendingPosterTid = null;
+      let pendingVideoTid = null;
+
+      function syncAuthUI() {
+        const loggedIn = window.VCAdmin && window.VCAdmin.isAdmin();
+        document.body.classList.toggle('is-admin', loggedIn);
+        if (adminNavBtn) {
+          adminNavBtn.textContent = loggedIn ? 'Admin: ON' : 'Admin Login';
+          adminNavBtn.classList.toggle('is-admin', loggedIn);
+        }
+      }
+
+      async function refreshCardMedia(tid) {
+        if (!window.VCAdmin) return;
+        const m = await window.VCAdmin.getTheaterMedia(tid);
+        const chip = document.querySelector(`[data-poster-chip="${tid}"]`);
+        if (chip) {
+          const img = chip.querySelector('img');
+          const titleEl = chip.querySelector('.poster-chip-title');
+          if (m.posterUrl) {
+            img.src = m.posterUrl;
+            chip.classList.add('has-poster');
+          } else {
+            img.removeAttribute('src');
+            chip.classList.remove('has-poster');
+          }
+          titleEl.textContent = m.movieTitle || (m.videoName ? m.videoName : 'Built-in 3D Demo Reel');
+        }
+        const titleInput = document.querySelector(`[data-title-input="${tid}"]`);
+        if (titleInput && m.movieTitle !== undefined) titleInput.value = m.movieTitle || '';
+        const vStatus = document.querySelector(`[data-video-status="${tid}"]`);
+        if (vStatus) {
+          vStatus.textContent = (m.hasVideo || m.videoUrl || m.videoBlob) ? `Screen Video: ${m.videoName || 'Custom Video'}` : 'Screen: Built-in Demo Reel';
+        }
+      }
+
+      async function refreshAllCards() {
+        await Promise.all(THEATER_IDS.map(refreshCardMedia));
+      }
+
+      adminNavBtn.addEventListener('click', () => {
+        if (window.VCAdmin.isAdmin()) {
+          window.VCAdmin.logout();
+          syncAuthUI();
+        } else {
+          loginErr.textContent = '';
+          document.getElementById('admin-pass-input').value = '';
+          loginModal.classList.add('open');
+          document.getElementById('admin-pass-input').focus();
+        }
+      });
+
+      document.getElementById('admin-logout-btn').addEventListener('click', () => {
+        window.VCAdmin.logout();
+        syncAuthUI();
+      });
+
+      document.getElementById('admin-login-cancel').addEventListener('click', () => loginModal.classList.remove('open'));
+      loginModal.addEventListener('click', e => { if (e.target === loginModal) loginModal.classList.remove('open'); });
+      loginForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        const res = await window.VCAdmin.loginAsync(
+          document.getElementById('admin-user-input').value,
+          document.getElementById('admin-pass-input').value
+        );
+        if (res.ok) {
+          loginModal.classList.remove('open');
+          syncAuthUI();
+        } else {
+          loginErr.textContent = res.error;
+        }
+      });
+
+      document.getElementById('admin-pass-btn').addEventListener('click', () => {
+        passErr.textContent = '';
+        passForm.reset();
+        passModal.classList.add('open');
+      });
+      document.getElementById('admin-pass-cancel').addEventListener('click', () => passModal.classList.remove('open'));
+      passModal.addEventListener('click', e => { if (e.target === passModal) passModal.classList.remove('open'); });
+      passForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        const res = await window.VCAdmin.changePasswordAsync(
+          document.getElementById('cur-pass-input').value,
+          document.getElementById('new-pass-input').value
+        );
+        if (res.ok) passModal.classList.remove('open');
+        else passErr.textContent = res.error;
+      });
+
+      document.addEventListener('click', async e => {
+        const saveTid = e.target.getAttribute('data-save-title');
+        const upPosterTid = e.target.getAttribute('data-upload-poster');
+        const rstPosterTid = e.target.getAttribute('data-reset-poster');
+        const upVideoTid = e.target.getAttribute('data-upload-video');
+        const rstVideoTid = e.target.getAttribute('data-reset-video');
+
+        if (saveTid) {
+          const cur = await window.VCAdmin.getTheaterMedia(saveTid);
+          const titleVal = document.querySelector(`[data-title-input="${saveTid}"]`).value;
+          await window.VCAdmin.setTheaterPoster(saveTid, cur.posterUrl || '', titleVal);
+          await refreshCardMedia(saveTid);
+        } else if (upPosterTid) {
+          pendingPosterTid = upPosterTid;
+          posterInput.value = '';
+          posterInput.click();
+        } else if (rstPosterTid) {
+          await window.VCAdmin.clearTheaterPoster(rstPosterTid);
+          await refreshCardMedia(rstPosterTid);
+        } else if (upVideoTid) {
+          pendingVideoTid = upVideoTid;
+          videoInput.value = '';
+          videoInput.click();
+        } else if (rstVideoTid) {
+          await window.VCAdmin.clearTheaterVideo(rstVideoTid);
+          await refreshCardMedia(rstVideoTid);
+        }
+      });
+
+      posterInput.addEventListener('change', () => {
+        const file = posterInput.files && posterInput.files[0];
+        if (!file || !pendingPosterTid) return;
+        const tid = pendingPosterTid;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const cur = await window.VCAdmin.getTheaterMedia(tid);
+          const titleInput = document.querySelector(`[data-title-input="${tid}"]`);
+          const titleVal = (titleInput && titleInput.value.trim()) || cur.movieTitle || file.name.replace(/\.[^.]+$/, '');
+          await window.VCAdmin.setTheaterPoster(tid, reader.result, titleVal);
+          await refreshCardMedia(tid);
+        };
+        reader.readAsDataURL(file);
+      });
+
+      videoInput.addEventListener('change', async () => {
+        const file = videoInput.files && videoInput.files[0];
+        if (!file || !pendingVideoTid) return;
+        const tid = pendingVideoTid;
+        const vStatus = document.querySelector(`[data-video-status="${tid}"]`);
+        if (vStatus) vStatus.textContent = 'Saving video...';
+        await window.VCAdmin.setTheaterVideo(tid, file, file.name);
+        await refreshCardMedia(tid);
+      });
+
+      window.addEventListener('vc3d-auth-change', syncAuthUI);
+      syncAuthUI();
+      refreshAllCards();
+    })();
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,2887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Amutha Theatre — 3D Virtual Cinema</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #080406;
+      color: #f4ecea;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+    /* ---- Home / Welcome Overlay ---- */
+    #home-screen {
+      position: fixed; inset: 0; z-index: 2000;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      background: radial-gradient(ellipse at 50% 38%, rgba(186, 36, 26, 0.36) 0%, rgba(12, 5, 6, 0.96) 65%, #050203 100%);
+      transition: opacity 0.8s ease;
+    }
+    #home-screen.hidden { opacity: 0; pointer-events: none; }
+    #home-screen h1 {
+      font-size: clamp(2.6rem, 6vw, 4.6rem);
+      font-weight: 800; letter-spacing: 0.24em;
+      background: linear-gradient(135deg, #ffd4a8, #e84830, #b81a24);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      text-shadow: 0 12px 40px rgba(232, 72, 48, 0.28);
+    }
+    #home-screen .subtitle {
+      font-size: 0.92rem; letter-spacing: 0.34em; text-transform: uppercase;
+      color: #d9c5c0;
+    }
+    .enter-btn {
+      margin-top: 12px; padding: 14px 38px; border-radius: 30px;
+      border: 1.5px solid rgba(236, 98, 72, 0.82);
+      background: linear-gradient(135deg, #9a1e18, #d83a24);
+      color: #fff6f2; font-size: 0.95rem; font-weight: 700; letter-spacing: 0.14em;
+      text-transform: uppercase; cursor: pointer;
+      box-shadow: 0 10px 32px rgba(216, 58, 36, 0.38);
+      transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
+    }
+    .enter-btn:hover { transform: translateY(-2px); filter: brightness(1.1); box-shadow: 0 14px 38px rgba(232, 72, 48, 0.5); }
+
+    /* ---- Top Nav Bar ---- */
+    .top-nav-bar {
+      position: fixed; top: 18px; left: 24px; z-index: 1600;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .nav-pill-link, #hud-toggle-btn {
+      display: inline-flex; align-items: center; text-decoration: none;
+      padding: 8px 14px; border-radius: 24px;
+      border: 1px solid rgba(232, 86, 62, 0.52);
+      background: rgba(16, 7, 8, 0.88);
+      backdrop-filter: blur(10px);
+      color: #f6cec4; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.4px;
+      cursor: pointer; white-space: nowrap;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.76);
+      transition: all 0.25s ease;
+    }
+    .nav-pill-link:hover, #hud-toggle-btn:hover {
+      background: linear-gradient(135deg, #9a1e18, #d83a24);
+      color: #fff6f2; border-color: #ffdcd2;
+    }
+    #hud-toggle-btn.is-hidden-state {
+      border-color: rgba(248, 128, 96, 0.92);
+      background: rgba(38, 12, 14, 0.94);
+    }
+    .hall-badge {
+      padding: 7px 14px; border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(14, 6, 8, 0.78);
+      backdrop-filter: blur(8px);
+      color: #dcc2bd; font-size: 0.72rem; letter-spacing: 1.5px; text-transform: uppercase;
+    }
+
+    /* ---- HUD Containers & Toggle ---- */
+    #hud { position: fixed; z-index: 100; pointer-events: none; }
+    #hud > * { pointer-events: auto; transition: opacity 0.28s ease, transform 0.28s ease; }
+    body.hud-hidden #hud > *:not(#seat-pov-bar) { opacity: 0; pointer-events: none; transform: translateY(-8px); }
+
+    .seat-counter {
+      position: fixed; top: 18px; right: 24px;
+      padding: 10px 18px; border-radius: 14px;
+      background: rgba(16, 7, 8, 0.84); backdrop-filter: blur(10px);
+      border: 1px solid rgba(232, 86, 62, 0.36);
+      text-align: right;
+    }
+    .seat-counter .label { font-size: 0.65rem; letter-spacing: 0.18em; text-transform: uppercase; color: #c0a4a0; }
+    .seat-counter .value { font-size: 1.7rem; font-weight: 800; color: #ff8e6b; line-height: 1.1; }
+
+    .legend {
+      position: fixed; top: 96px; right: 24px;
+      padding: 10px 14px; border-radius: 12px;
+      background: rgba(16, 7, 8, 0.82); backdrop-filter: blur(8px);
+      border: 1px solid rgba(232, 86, 62, 0.24);
+      display: flex; flex-direction: column; gap: 5px; font-size: 0.72rem; color: #e2ceca;
+    }
+    .legend .item { display: flex; align-items: center; gap: 8px; }
+    .legend .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .legend .dot.crimson { background: #c42b2b; }
+    .legend .dot.booked { background: #7e1420; border: 1px solid #ff6b6b; }
+    .legend .dot.selected { background: #e8b84b; }
+
+    .seat-info {
+      position: fixed; top: 188px; right: 24px; width: 220px;
+      padding: 12px 14px; border-radius: 12px;
+      background: rgba(16, 7, 8, 0.84); backdrop-filter: blur(8px);
+      border: 1px solid rgba(232, 86, 62, 0.24);
+      font-size: 0.75rem; color: #e4d4d0;
+    }
+    .seat-info h3 {
+      font-size: 0.68rem; letter-spacing: 0.16em; text-transform: uppercase;
+      color: #ff9a7a; margin-bottom: 8px;
+    }
+    .seat-info .field { display: flex; justify-content: space-between; padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .seat-info .val { font-weight: 600; color: #fff4f0; }
+
+    /* ---- Left Camera & Feature Panels ---- */
+    .cam-panel {
+      position: fixed; top: 72px; left: 24px;
+      display: flex; flex-wrap: wrap; gap: 6px; max-width: 580px;
+    }
+    .cam-panel button, .feature-panel button, .video-controls button {
+      padding: 7px 12px; border-radius: 20px;
+      border: 1px solid rgba(232, 86, 62, 0.34);
+      background: rgba(16, 7, 8, 0.84); backdrop-filter: blur(8px);
+      color: #ebd6d2; font-size: 0.72rem; font-weight: 600; cursor: pointer;
+      transition: all 0.2s ease; white-space: nowrap;
+    }
+    .cam-panel button:hover, .feature-panel button:hover, .video-controls button:hover {
+      border-color: #ff8e6b; color: #fff4f0; background: rgba(154, 30, 24, 0.68);
+    }
+    .cam-panel button.active, .feature-panel button.active {
+      background: linear-gradient(135deg, #9a1e18, #d83a24);
+      color: #fff6f2; border-color: #ffdcd2;
+    }
+    .feature-panel button.dark-active {
+      background: linear-gradient(135deg, #240c0f, #5e1a18);
+      color: #ffd6a8; border-color: rgba(255, 142, 107, 0.75);
+    }
+    .feature-panel button.beam-on {
+      border-color: rgba(120, 198, 255, 0.75);
+      color: #cce8ff;
+    }
+
+    .feature-panel {
+      position: fixed; left: 24px; top: 170px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+
+    /* ---- Bottom Screen Runner Bar ---- */
+    .video-controls {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+      padding: 8px 14px; border-radius: 28px;
+      background: rgba(16, 7, 8, 0.90); backdrop-filter: blur(12px);
+      border: 1px solid rgba(232, 86, 62, 0.36);
+      box-shadow: 0 10px 32px rgba(0,0,0,0.74);
+      max-width: calc(100vw - 32px); overflow-x: auto;
+    }
+    .runner-label {
+      font-size: 0.70rem; letter-spacing: 0.14em; text-transform: uppercase;
+      color: #ff9a7a; font-weight: 700; white-space: nowrap; padding-right: 4px;
+    }
+    #video-seek { width: 140px; accent-color: #e0422b; cursor: pointer; }
+    #video-time-display, #runner-status {
+      font-size: 0.70rem; color: #cfb5b0; white-space: nowrap; font-variant-numeric: tabular-nums;
+    }
+
+    /* ---- Seat POV Bar ---- */
+    #seat-pov-bar {
+      position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%) translateY(18px);
+      opacity: 0; pointer-events: none;
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 14px; border-radius: 28px;
+      background: rgba(16, 7, 8, 0.92); backdrop-filter: blur(12px);
+      border: 1px solid rgba(232, 86, 62, 0.65);
+      transition: all 0.25s ease; z-index: 200;
+    }
+    #seat-pov-bar.on { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+    #seat-pov-bar button {
+      padding: 5px 11px; border-radius: 16px;
+      border: 1px solid rgba(232, 86, 62, 0.45);
+      background: rgba(36, 12, 14, 0.9); color: #f6ccc4; font-size: 0.72rem; cursor: pointer;
+    }
+    #seat-pov-bar button:hover { background: #c9301f; color: #fff6f2; }
+    #pov-seat-id { font-weight: 800; color: #ffd089; font-size: 0.92rem; }
+    #pov-seat-detail { font-size: 0.72rem; color: #dcc4c0; white-space: nowrap; }
+
+    @media (max-width: 760px) {
+      .top-nav-bar {
+        top: 10px; left: 10px; right: auto;
+        max-width: calc(100vw - 20px);
+        flex-wrap: nowrap; gap: 6px;
+      }
+      .top-nav-bar .nav-pill-link:not([href="index.html"]) { display: none !important; }
+      body.hud-hidden .top-nav-bar .nav-pill-link { display: none !important; }
+      .nav-pill-link, #hud-toggle-btn { padding: 6px 12px; font-size: 0.68rem; flex-shrink: 0; }
+      .hall-badge, .seat-counter, .legend, .seat-info { display: none !important; }
+      .cam-panel, .feature-panel { display: none !important; }
+      .video-controls {
+        left: auto; right: 14px; bottom: 14px; transform: none;
+        width: auto; max-width: none; padding: 0;
+        background: transparent; border: none; box-shadow: none; backdrop-filter: none;
+      }
+      .video-controls > *:not(#mute-toggle):not(#mobile-seat-btn) { display: none !important; }
+      #mobile-seat-btn { display: inline-flex !important; align-items: center; padding: 8px 14px; font-size: 0.72rem; }
+      .video-controls { display: flex !important; gap: 8px !important; }
+      .video-controls #mute-toggle { padding: 8px 14px; font-size: 0.72rem; }
+      #seat-pov-bar {
+        left: 10px; right: 10px; bottom: 58px; transform: translateY(14px);
+        max-width: none; overflow-x: auto; padding: 6px 10px; gap: 6px;
+        scrollbar-width: none;
+      }
+      #seat-pov-bar.on { transform: translateY(0); }
+      #seat-pov-bar button { padding: 5px 9px; font-size: 0.66rem; flex-shrink: 0; }
+      #home-screen h1 { font-size: 2.0rem; letter-spacing: 0.14em; padding: 0 16px; }
+      #home-screen .subtitle { font-size: 0.74rem; letter-spacing: 0.18em; padding: 0 16px; }
+    }
+
+
+
+    .admin-only-locked { display: none !important; }
+    #admin-video-lock-btn { border-color: rgba(255, 196, 100, 0.45); color: #f0d290; }
+    #admin-reset-video-btn { border-color: rgba(255, 120, 130, 0.45); color: #ffb4bc; }
+    #home-poster-badge {
+      display: none; align-items: center; gap: 14px;
+      padding: 10px 16px; border-radius: 12px;
+      background: rgba(14, 14, 18, 0.86); border: 1px solid rgba(255, 210, 120, 0.35);
+      max-width: 360px;
+    }
+    #home-poster-badge.visible { display: flex; }
+    #home-poster-badge img { width: 52px; height: 74px; object-fit: cover; border-radius: 6px; display: none; }
+    #home-poster-badge.has-img img { display: block; }
+    #home-poster-badge .hp-kicker { font-size: 0.62rem; letter-spacing: 0.16em; text-transform: uppercase; color: #f0c868; font-weight: 700; }
+    #home-poster-badge .hp-title { font-size: 0.92rem; font-weight: 700; color: #fff6e8; margin-top: 2px; }
+    #viewer-admin-modal {
+      position: fixed; inset: 0; z-index: 3500; display: none; align-items: center; justify-content: center;
+      background: rgba(5, 6, 9, 0.82); backdrop-filter: blur(8px); padding: 20px;
+    }
+    #viewer-admin-modal.open { display: flex; }
+    #viewer-admin-modal .vam-box {
+      width: min(380px, 100%); padding: 24px; border-radius: 14px;
+      background: #14151a; border: 1px solid rgba(240, 200, 110, 0.42); color: #f4efe6;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+    }
+    #viewer-admin-modal h3 { font-size: 1.15rem; margin-bottom: 6px; color: #ffe09a; }
+    #viewer-admin-modal p { font-size: 0.78rem; color: #b8bcc8; margin-bottom: 14px; }
+    #viewer-admin-modal input {
+      width: 100%; padding: 9px 11px; margin-bottom: 10px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.16); background: #0a0b0e; color: #fff; font-size: 0.86rem;
+    }
+    #viewer-admin-modal .vam-err { color: #ff8692; font-size: 0.76rem; min-height: 16px; margin-bottom: 8px; }
+    #viewer-admin-modal .vam-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    #viewer-admin-modal button {
+      padding: 7px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08); color: #fff; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    #viewer-admin-modal button[type="submit"] { background: #d6a844; color: #0a0804; border-color: #d6a844; }
+    #canvas-container, #canvas-container canvas { touch-action: none; }
+    #mobile-seat-btn { display: none; }
+
+    /* === VC3D MINIMAL UNIFIED UI (all 8 theaters) === */
+    html, body {
+      overflow: hidden !important;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overscroll-behavior: none;
+    }
+    #canvas-container, #canvas-container canvas {
+      height: 100vh !important;
+      height: 100dvh !important;
+      touch-action: none !important;
+    }
+    #home-screen { height: 100vh !important; height: 100dvh !important; }
+
+    /* Top-left: ONLY Theater Name + Hide/Show toggle */
+    .top-nav-bar {
+      position: fixed !important;
+      top: calc(12px + env(safe-area-inset-top)) !important;
+      left: 12px !important;
+      right: auto !important;
+      z-index: 1600 !important;
+      display: flex !important;
+      align-items: center !important;
+      gap: 8px !important;
+      flex-wrap: nowrap !important;
+      background: transparent !important;
+      border: none !important;
+      padding: 0 !important;
+      box-shadow: none !important;
+    }
+    .top-nav-bar .nav-pill-link,
+    .top-nav-bar .hall-badge { display: none !important; }
+    .theater-name-pill {
+      display: inline-flex !important;
+      align-items: center !important;
+      min-height: 36px;
+      padding: 7px 14px;
+      border-radius: 22px;
+      background: rgba(10, 12, 18, 0.86);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(232, 86, 62, 0.50);
+      color: #f4efe6;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+    }
+    #hud-toggle-btn {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      min-height: 36px;
+      padding: 7px 13px !important;
+      border-radius: 22px !important;
+      background: rgba(10, 12, 18, 0.86) !important;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(232, 86, 62, 0.50) !important;
+      color: #f4efe6 !important;
+      font-size: 0.72rem !important;
+      font-weight: 600 !important;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+    }
+    .vc-home-link {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      min-height: 36px;
+      padding: 7px 13px;
+      border-radius: 22px;
+      background: rgba(10, 12, 18, 0.86);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(232, 86, 62, 0.50);
+      color: #f4efe6;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+    }
+    .vc-home-link:hover { opacity: 0.9; }
+    body.vc3d-name-hidden #theater-name-pill { display: none !important; }
+
+    /* Hide all unwanted desktop/mobile nav bars & panels */
+    .camera-panel,
+    .cam-panel,
+    .feature-panel,
+    .seat-counter,
+    .legend,
+    .seat-info,
+    .selected-summary { display: none !important; }
+
+    /* Bottom-right: ONLY Load Video (or Admin lock) + Mute/Unmute */
+    .video-controls {
+      position: fixed !important;
+      left: auto !important;
+      right: 14px !important;
+      bottom: calc(14px + env(safe-area-inset-bottom)) !important;
+      transform: none !important;
+      width: auto !important;
+      max-width: calc(100vw - 28px) !important;
+      padding: 0 !important;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      display: flex !important;
+      flex-wrap: nowrap !important;
+      align-items: center !important;
+      gap: 8px !important;
+      z-index: 1500 !important;
+    }
+    .video-controls > *:not(#load-video-btn):not(#admin-video-lock-btn):not(#vc-mute-btn) {
+      display: none !important;
+    }
+    .video-controls #load-video-btn,
+    .video-controls #admin-video-lock-btn,
+    .video-controls #vc-mute-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 38px;
+      padding: 8px 14px;
+      border-radius: 22px;
+      background: rgba(10, 12, 18, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(232, 86, 62, 0.50);
+      color: #f4efe6;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.65);
+    }
+    .video-controls #admin-video-lock-btn {
+      border-color: rgba(255, 196, 100, 0.55);
+      color: #f6d892;
+    }
+    .video-controls #load-video-btn.admin-only-locked,
+    .video-controls #admin-video-lock-btn.admin-only-locked {
+      display: none !important;
+    }
+
+    /* Vertical right-side Seat & Row Switcher (shows when tapping/double-clicking any seat) */
+    #seat-pov-bar {
+      position: fixed !important;
+      left: auto !important;
+      right: 12px !important;
+      top: 50% !important;
+      bottom: auto !important;
+      transform: translateY(-50%) translateX(18px) !important;
+      width: 78px !important;
+      max-width: 78px !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      gap: 7px !important;
+      padding: 10px 7px !important;
+      border-radius: 22px !important;
+      background: rgba(10, 12, 18, 0.90) !important;
+      backdrop-filter: blur(12px) !important;
+      border: 1px solid rgba(232, 86, 62, 0.50) !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75) !important;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 1550 !important;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    #seat-pov-bar.on {
+      opacity: 1 !important;
+      pointer-events: auto !important;
+      transform: translateY(-50%) translateX(0) !important;
+    }
+    #seat-pov-bar #pov-seat-detail,
+    #seat-pov-bar .pov-hint { display: none !important; }
+    #seat-pov-bar .pov-seat {
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      text-align: center; border: none; padding: 0; width: 100%;
+    }
+    #seat-pov-bar #pov-seat-id {
+      font-size: 0.86rem; font-weight: 800; padding: 3px 8px;
+      background: rgba(255, 255, 255, 0.14); border-radius: 10px;
+      color: #ffe08a; text-align: center;
+    }
+    #seat-pov-bar .pov-nav {
+      display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%;
+    }
+    #seat-pov-bar .pov-nav:last-of-type {
+      flex-direction: row; justify-content: center; gap: 5px;
+    }
+    #seat-pov-bar .pov-row-label {
+      font-size: 0.64rem; color: #d0d4e0; font-weight: 600; white-space: nowrap;
+    }
+    #seat-pov-bar button {
+      min-height: 32px; min-width: 30px; padding: 5px 8px;
+      font-size: 0.72rem; font-weight: 700; border-radius: 10px;
+      flex-shrink: 0; cursor: pointer;
+    }
+    #seat-pov-bar #pov-row-prev,
+    #seat-pov-bar #pov-row-next,
+    #seat-pov-bar .pov-close,
+    #seat-pov-bar #pov-close { width: 100%; text-align: center; }
+    #seat-pov-bar #pov-close {
+      font-size: 0.66rem; padding: 6px 4px;
+      border-color: rgba(255, 120, 130, 0.55) !important;
+      color: #ffb8c0 !important;
+    }
+    /* === END VC3D MINIMAL UNIFIED UI === */
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style id="vc-final-polish-style">
+    #canvas-container, #canvas-container canvas {
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* NO Admin Login, NO Load Video, NO Delete/Reset inside the theaters (Admin posts on index.html!) */
+    #load-video-btn,
+    #admin-video-lock-btn,
+    #admin-reset-video-btn,
+    #video-file-input,
+    #viewer-admin-modal,
+    .video-controls,
+    .video-controls #vc-mute-btn,
+    .video-controls #mute-toggle {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    /* Clean top-left Home + Theater Name + Hide/Show */
+    .top-nav-bar {
+      position: fixed !important;
+      top: max(10px, env(safe-area-inset-top)) !important;
+      left: max(12px, env(safe-area-inset-left)) !important;
+      right: auto !important;
+      max-width: calc(100vw - 132px - env(safe-area-inset-left) - env(safe-area-inset-right)) !important;
+      display: flex !important;
+      align-items: center !important;
+      flex-wrap: nowrap !important;
+      gap: 6px !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      z-index: 2600 !important;
+      pointer-events: none !important;
+    }
+    .top-nav-bar > * {
+      pointer-events: auto !important;
+    }
+    .top-nav-bar .nav-pill-link:not([href="index.html"]),
+    .top-nav-bar .hall-badge {
+      display: none !important;
+    }
+    .top-nav-bar a[href="index.html"],
+    .top-nav-bar .vc-home-link,
+    .top-nav-bar #hud-toggle-btn,
+    .top-nav-bar #name-toggle-btn,
+    .top-nav-bar #vc3d-name-toggle {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      min-height: 36px !important;
+      padding: 7px 12px !important;
+      border-radius: 999px !important;
+      background: rgba(10, 11, 16, 0.86) !important;
+      border: 1px solid rgba(255, 255, 255, 0.22) !important;
+      backdrop-filter: blur(10px) !important;
+      -webkit-backdrop-filter: blur(10px) !important;
+      color: #f4efe6 !important;
+      text-decoration: none !important;
+      font: 600 12.5px/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+      white-space: nowrap !important;
+      touch-action: manipulation !important;
+      flex: 0 0 auto !important;
+    }
+    .top-nav-bar #theater-name-pill,
+    .top-nav-bar .theater-name-pill {
+      display: inline-flex !important;
+      align-items: center !important;
+      min-height: 36px !important;
+      padding: 7px 13px !important;
+      border-radius: 999px !important;
+      background: rgba(10, 11, 16, 0.78) !important;
+      border: 1px solid rgba(255, 255, 255, 0.16) !important;
+      backdrop-filter: blur(10px) !important;
+      -webkit-backdrop-filter: blur(10px) !important;
+      color: #f4efe6 !important;
+      font: 700 12.5px/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      max-width: 240px !important;
+      flex: 0 1 auto !important;
+    }
+    body.vc3d-name-hidden #theater-name-pill,
+    body.vc3d-name-hidden .theater-name-pill {
+      display: none !important;
+    }
+
+    /* Clean top-right Mute / Unmute button ONLY */
+    #vc-final-bar {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      z-index: 2600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    #vc-final-bar button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 36px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(10, 11, 16, 0.86);
+      border: 1px solid rgba(212, 175, 55, 0.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #f8ecd0;
+      font: 600 12.5px/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+    #vc-final-bar button.unmuted {
+      border-color: rgba(34, 197, 94, 0.72);
+      color: #bbf7d0;
+    }
+
+    /* Seat & Row Change bar — ALWAYS kept and cleanly aligned */
+    #seat-pov-bar {
+      display: flex !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
+      position: fixed !important;
+      left: 50% !important;
+      right: auto !important;
+      bottom: max(14px, env(safe-area-inset-bottom)) !important;
+      transform: translateX(-50%) !important;
+      width: auto !important;
+      min-width: min(390px, calc(100vw - 24px)) !important;
+      max-width: calc(100vw - 24px) !important;
+      justify-content: space-between !important;
+      align-items: center !important;
+      gap: 10px !important;
+      padding: 8px 12px !important;
+      border-radius: 14px !important;
+      background: rgba(10, 11, 16, 0.86) !important;
+      border: 1px solid rgba(255, 255, 255, 0.18) !important;
+      backdrop-filter: blur(10px) !important;
+      -webkit-backdrop-filter: blur(10px) !important;
+      z-index: 2500 !important;
+    }
+    #seat-pov-bar .pov-hint,
+    #seat-pov-bar .pov-close,
+    #seat-pov-bar #pov-seat-detail {
+      display: none !important;
+    }
+    #seat-pov-bar button {
+      touch-action: manipulation !important;
+      min-width: 38px !important;
+      min-height: 38px !important;
+    }
+
+    /* Mobile VERTICAL (Portrait) */
+    @media (max-width: 900px) and (orientation: portrait) {
+      .top-nav-bar {
+        top: max(8px, env(safe-area-inset-top)) !important;
+        left: max(8px, env(safe-area-inset-left)) !important;
+        max-width: calc(100vw - 116px - env(safe-area-inset-left) - env(safe-area-inset-right)) !important;
+        gap: 5px !important;
+      }
+      .top-nav-bar a[href="index.html"],
+      .top-nav-bar .vc-home-link,
+      .top-nav-bar #hud-toggle-btn,
+      .top-nav-bar #name-toggle-btn,
+      .top-nav-bar #vc3d-name-toggle {
+        min-height: 34px !important;
+        padding: 6px 9px !important;
+        font-size: 11.5px !important;
+      }
+      .top-nav-bar #theater-name-pill,
+      .top-nav-bar .theater-name-pill {
+        min-height: 34px !important;
+        padding: 6px 10px !important;
+        font-size: 11.5px !important;
+        max-width: 34vw !important;
+      }
+      #vc-final-bar {
+        top: max(8px, env(safe-area-inset-top));
+        right: max(8px, env(safe-area-inset-right));
+      }
+      #vc-final-bar button {
+        min-height: 34px;
+        padding: 6px 11px;
+        font-size: 11.5px;
+      }
+      #seat-pov-bar {
+        left: max(10px, env(safe-area-inset-left)) !important;
+        right: max(10px, env(safe-area-inset-right)) !important;
+        bottom: max(12px, env(safe-area-inset-bottom)) !important;
+        transform: none !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        gap: 6px !important;
+        padding: 7px 10px !important;
+      }
+      #seat-pov-bar button {
+        min-width: 40px !important;
+        min-height: 40px !important;
+      }
+    }
+
+    /* Mobile HORIZONTAL (Landscape) — keep screen huge and bars ultra-slim */
+    @media (max-height: 520px) and (orientation: landscape) {
+      .top-nav-bar {
+        top: max(6px, env(safe-area-inset-top)) !important;
+        left: max(10px, env(safe-area-inset-left)) !important;
+        max-width: calc(100vw - 120px - env(safe-area-inset-left) - env(safe-area-inset-right)) !important;
+        gap: 5px !important;
+      }
+      .top-nav-bar a[href="index.html"],
+      .top-nav-bar .vc-home-link,
+      .top-nav-bar #hud-toggle-btn,
+      .top-nav-bar #name-toggle-btn,
+      .top-nav-bar #vc3d-name-toggle,
+      .top-nav-bar #theater-name-pill,
+      .top-nav-bar .theater-name-pill {
+        min-height: 30px !important;
+        padding: 5px 10px !important;
+        font-size: 11px !important;
+      }
+      #vc-final-bar {
+        top: max(6px, env(safe-area-inset-top));
+        right: max(10px, env(safe-area-inset-right));
+      }
+      #vc-final-bar button {
+        min-height: 30px;
+        padding: 5px 11px;
+        font-size: 11px;
+      }
+      #seat-pov-bar {
+        bottom: max(6px, env(safe-area-inset-bottom)) !important;
+        min-width: 320px !important;
+        padding: 5px 10px !important;
+        gap: 8px !important;
+      }
+      #seat-pov-bar button {
+        min-width: 34px !important;
+        min-height: 34px !important;
+        font-size: 13px !important;
+      }
+    }
+@media (max-width: 900px) and (orientation: portrait), (max-height: 520px) and (orientation: landscape) {
+      #seat-pov-bar {
+        display: flex !important;
+        pointer-events: auto !important;
+        opacity: 1 !important;
+      }
+    }
+
+    /* Vertical Seat & Row Pill Dock (matches reference design) */
+    #seat-pov-bar {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    #vc-seat-dock {
+      position: fixed;
+      right: max(12px, env(safe-area-inset-right));
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 2550;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      width: 82px;
+      padding: 12px 9px;
+      border-radius: 26px;
+      background: rgba(14, 17, 25, 0.90);
+      border: 1px solid rgba(110, 140, 190, 0.35);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #vc-seat-dock.dock-closed {
+      display: none !important;
+    }
+    #vc-seat-dock .vsd-badge {
+      min-width: 38px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #f3d27a;
+      font-size: 13.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    #vc-seat-dock .vsd-oval {
+      width: 62px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid rgba(130, 160, 210, 0.38);
+      background: rgba(255, 255, 255, 0.03);
+      color: #eef3fb;
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+    #vc-seat-dock .vsd-row-label {
+      color: #d8e1f0;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-align: center;
+      line-height: 1.1;
+      user-select: none;
+    }
+    #vc-seat-dock .vsd-circle {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      border: 1px solid rgba(130, 160, 210, 0.38);
+      background: rgba(255, 255, 255, 0.03);
+      color: #eef3fb;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+    #vc-seat-dock .vsd-oval:hover,
+    #vc-seat-dock .vsd-circle:hover,
+    #vc-seat-dock .vsd-oval:active,
+    #vc-seat-dock .vsd-circle:active {
+      background: rgba(120, 160, 220, 0.22);
+      border-color: rgba(243, 210, 122, 0.72);
+      transform: scale(0.95);
+    }
+    #vc-seat-dock .vsd-close {
+      width: 64px;
+      height: 34px;
+      margin-top: 2px;
+      border-radius: 999px;
+      border: 1px solid rgba(244, 130, 138, 0.55);
+      background: rgba(244, 114, 122, 0.08);
+      color: #f9b3b8;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      touch-action: manipulation;
+    }
+    #vc-seat-dock .vsd-close:active {
+      background: rgba(244, 114, 122, 0.24);
+    }
+
+    #vc-seat-reopen {
+      position: fixed;
+      right: max(12px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      z-index: 2550;
+      display: none;
+      align-items: center;
+      gap: 5px;
+      min-height: 36px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: rgba(14, 17, 25, 0.88);
+      border: 1px solid rgba(243, 210, 122, 0.55);
+      color: #f3d27a;
+      font: 700 12px/1 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      touch-action: manipulation;
+    }
+    #vc-seat-reopen.visible {
+      display: inline-flex !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      z-index: 2650 !important;
+    }
+
+    /* Mobile VERTICAL (Portrait / normal) — flat horizontal pill at the bottom */
+    @media (max-width: 900px) and (orientation: portrait) {
+      #vc-seat-dock {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        justify-content: center;
+        top: auto;
+        right: auto;
+        left: 50%;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        width: auto;
+        max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+        padding: 6px 8px;
+        gap: 6px;
+        border-radius: 999px;
+      }
+      #vc-seat-dock .vsd-badge {
+        height: 30px;
+        min-width: 34px;
+        padding: 0 8px;
+        font-size: 11.5px;
+        flex: 0 0 auto;
+      }
+      #vc-seat-dock .vsd-oval {
+        width: 38px;
+        height: 30px;
+        font-size: 11px;
+        flex: 0 0 auto;
+      }
+      #vc-seat-dock .vsd-row-label {
+        font-size: 11px;
+        white-space: nowrap;
+        padding: 0 1px;
+        flex: 0 0 auto;
+      }
+      #vc-seat-dock .vsd-circle {
+        width: 30px;
+        height: 30px;
+        font-size: 11.5px;
+        flex: 0 0 auto;
+      }
+      #vc-seat-dock .vsd-close {
+        width: auto;
+        height: 30px;
+        margin-top: 0;
+        padding: 0 9px;
+        font-size: 10.5px;
+        white-space: nowrap;
+        flex: 0 0 auto;
+      }
+    }
+
+    /* Mobile HORIZONTAL (Landscape) — vertical pill on the right edge (slim fit) */
+    @media (max-height: 520px) and (orientation: landscape) {
+      #vc-seat-dock {
+        flex-direction: column;
+        right: max(10px, env(safe-area-inset-right));
+        top: 50%;
+        left: auto;
+        bottom: auto;
+        transform: translateY(-50%);
+        width: 66px;
+        padding: 7px 6px;
+        gap: 5px;
+        border-radius: 20px;
+      }
+      #vc-seat-dock .vsd-badge { height: 24px; font-size: 11.5px; min-width: 32px; padding: 0 6px; }
+      #vc-seat-dock .vsd-oval { width: 50px; height: 24px; font-size: 10px; }
+      #vc-seat-dock .vsd-row-label { font-size: 10.5px; }
+      #vc-seat-dock .vsd-circle { width: 28px; height: 28px; font-size: 11px; }
+      #vc-seat-dock .vsd-close { width: 52px; height: 26px; margin-top: 1px; padding: 0 4px; font-size: 9.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="home-screen">
+    <h1>AMUTHA</h1>
+    <div class="subtitle">Theatre • 3D Virtual Cinema</div>
+    <div id="home-poster-badge"><img src="" alt="Movie Poster"><div><div class="hp-kicker">Now Showing</div><div class="hp-title">Demo Reel</div></div></div>
+    <button id="enter-btn" class="enter-btn">Enter The Theatre</button>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <video id="cinema-video" muted loop playsinline crossorigin="anonymous" style="display:none;"></video>
+  <input type="file" id="video-file-input" accept="video/*" style="display:none;">
+
+  <div class="top-nav-bar">
+  <a href="index.html" class="vc-home-link" title="Back to Home">← Home</a>
+  <span class="theater-name-pill" id="theater-name-pill">Amutha Theatre</span>
+  <button id="hud-toggle-btn" title="Hide or Show Theater Name" aria-expanded="true">☰ Hide</button>
+</div>
+
+  <div id="vc-final-bar" aria-label="Audio Control">
+  <button type="button" id="vc-final-mute-btn" aria-label="Mute or unmute video">🔇 Unmute</button>
+</div>
+<div id="vc-seat-dock" aria-label="Seat and Row Controls">
+  <div class="vsd-badge" id="vsd-seat-badge">—</div>
+  <button type="button" class="vsd-oval" id="vsd-row-prev" title="Previous Row" aria-label="Previous Row">▲</button>
+  <div class="vsd-row-label" id="vsd-row-label">Row —</div>
+  <button type="button" class="vsd-oval" id="vsd-row-next" title="Next Row" aria-label="Next Row">▼</button>
+  <button type="button" class="vsd-circle" id="vsd-seat-prev" title="Previous Seat" aria-label="Previous Seat">◀</button>
+  <button type="button" class="vsd-circle" id="vsd-seat-next" title="Next Seat" aria-label="Next Seat">▶</button>
+  <button type="button" class="vsd-close" id="vsd-close-btn" title="Close seat controls">✕ Close</button>
+</div>
+<button type="button" id="vc-seat-reopen" title="Open seat controls">🪑 Seats</button>
+
+    <div id="hud">
+    <div class="seat-counter">
+      <div class="label">Total Seats</div>
+      <div class="value" id="total-seats-display">432</div>
+    </div>
+
+    <div class="legend">
+      <div class="item"><span class="dot crimson"></span> Crimson Plush / Black Back</div>
+      <div class="item"><span class="dot booked"></span> Reserved (Chart · 44)</div>
+      <div class="item"><span class="dot selected"></span> Active / Highlight (P22)</div>
+    </div>
+
+    <div class="seat-info" id="seat-info-panel">
+      <h3>Seat Information</h3>
+      <div id="seat-info-content">
+        <div class="field"><span>View Mode</span><span class="val">3D View Only</span></div>
+        <div class="field"><span>Rows</span><span class="val">19 (A–S)</span></div>
+        <div class="field"><span>Hint</span><span class="val">Double-click any seat</span></div>
+      </div>
+    </div>
+
+    <div class="cam-panel" id="camera-panel">
+      <button data-cam="overview" class="active">Overview</button>
+      <button data-cam="allSeats">All Seats</button>
+      <button data-cam="screen">Screen</button>
+      <button data-cam="projector">Projector</button>
+      <button data-cam="firstRow">Front Row (S)</button>
+      <button data-cam="middleRow">Middle (J)</button>
+      <button data-cam="lastRow">Last Row (A)</button>
+      <button data-cam="leftAisle">Left Aisle</button>
+      <button data-cam="rightAisle">Right Aisle</button>
+      <button data-cam="topDown">Top Down</button>
+    </div>
+
+    <div class="feature-panel">
+      <button id="lights-toggle" class="dark-active">🎬 Lights: Dark</button>
+      <button id="beam-toggle" class="beam-on">📽 Beam: ON</button>
+      <button id="tint-toggle">🌈 Tint: Normal</button>
+      <button id="auto-orbit-btn">🎥 Orbit: OFF</button>
+      <button id="seat-pov-toggle">💺 Sit in Seat</button>
+      <button id="zoom-in-btn">＋ Zoom In</button>
+      <button id="zoom-out-btn">－ Zoom Out</button>
+      <button id="screenshot-btn">📸 Capture</button>
+    </div>
+
+    <div id="seat-pov-bar">
+      <button id="pov-prev">‹ Seat</button>
+      <span id="pov-seat-id">P22</span>
+      <span id="pov-seat-detail">Row P · Right</span>
+      <button id="pov-next">Seat ›</button>
+      <button id="pov-row-prev">↓ Row</button>
+      <span id="pov-row-label" style="font-size:0.72rem;color:#ead0cc;">Row P</span>
+      <button id="pov-row-next">Row ↑</button>
+      <button id="pov-close">✕ Exit</button>
+    </div>
+
+    <div class="video-controls">
+      <span class="runner-label">Screen Runner</span>
+      <button id="video-toggle">⏸ Pause</button>
+      <button id="load-video-btn">📂 Load Video</button>
+      <button id="admin-video-lock-btn" title="Only Admin can change screen video">🔒 Admin Video</button>
+      <button id="admin-reset-video-btn" class="admin-only-locked" title="Reset screen to built-in demo reel">↺ Demo</button>
+      <input type="range" id="video-seek" min="0" max="100" value="0" step="0.1">
+      <span id="video-time-display">0:00 / 0:36</span>
+      <span id="runner-status">Live Demo</span>
+      <button id="speed-toggle">⏩ Speed: 1×</button>
+      <button id="mute-toggle">🔇 Muted</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ============================================================
+    //  EXACT AMUTHA THEATRE SEATING PLAN (image_3.png — 432 seats)
+    //  19 rows: S (front/lowest) → A (back/top)
+    //  28-column grid:
+    //    Left Block:      col 0..5   (max 6 seats: 1..6)
+    //    Left Staircase:  col 6..7   (2 cols open)
+    //    Centre Block:    col 8..19  (max 12 seats: 7..18)
+    //    Right Staircase: col 20..21 (2 cols open)
+    //    Right Block:     col 22..27 (max 6 seats: 19..24)
+    //  Cross-aisles: between Q & P (r=2..3) and between K & J (r=8..9)
+    // ============================================================
+    const mkFullRow = (letter, tier) => ({
+      letter, tier, blocks: [
+        { startCol: 0, startNum: 1, count: 6, section: 'Left' },
+        { startCol: 8, startNum: 7, count: 12, section: 'Centre' },
+        { startCol: 22, startNum: 19, count: 6, section: 'Right' }
+      ]
+    });
+
+    const mkNarrowRow = (letter, tier) => ({
+      letter, tier, blocks: [
+        { startCol: 0, startNum: 1, count: 4, section: 'Left' },
+        { startCol: 9, startNum: 5, count: 9, section: 'Centre' },
+        { startCol: 24, startNum: 14, count: 4, section: 'Right' }
+      ]
+    });
+
+    const AMUTHA_ROW_PLAN = [
+      // Front block (S, R, Q)
+      mkFullRow('S', 'Front'),
+      mkFullRow('R', 'Front'),
+      mkFullRow('Q', 'Front'),
+      // Cross-aisle #1 between Q (r=2) and P (r=3)
+      mkFullRow('P', 'Front'),
+      mkFullRow('O', 'Front'),
+      mkFullRow('N', 'Middle'),
+      mkFullRow('M', 'Middle'),
+      mkFullRow('L', 'Middle'),
+      mkFullRow('K', 'Middle'),
+      // Cross-aisle #2 between K (r=8) and J (r=9)
+      mkFullRow('J', 'Middle'),
+      mkFullRow('I', 'Middle'),
+      mkFullRow('H', 'Upper'),
+      mkFullRow('G', 'Upper'),
+      mkFullRow('F', 'Upper'),
+      mkFullRow('E', 'Upper'),
+      // Narrow balcony-style top tiers D, C, B (17 seats each)
+      mkNarrowRow('D', 'Upper'),
+      mkNarrowRow('C', 'Upper'),
+      mkNarrowRow('B', 'Upper'),
+      // Top Row A (21 seats: 5 + 11 + 5)
+      { letter: 'A', tier: 'Top', blocks: [
+        { startCol: 0, startNum: 1, count: 5, section: 'Left' },
+        { startCol: 8, startNum: 6, count: 11, section: 'Centre' },
+        { startCol: 23, startNum: 17, count: 5, section: 'Right' }
+      ]}
+    ];
+
+    // Exact 44 crimson reserved seats from image_3.png
+    const RESERVED_SEAT_IDS = new Set([
+      'A1','A2','A3','A4','A5','A6','A7','A8','A9','A10','A11','A12','A13','A14','A15','A16','A17','A18','A19','A20','A21',
+      'B5','B6','B7','B8','B11','B12','B13',
+      'C5','C6',
+      'D5','D6','D7','D8','D12','D13',
+      'E10','E11','E12','E13',
+      'I9','I10','I11','I12'
+    ]);
+
+    // Highlighted gold seat P22 in image_3.png
+    const HIGHLIGHT_SEAT_ID = 'P22';
+
+    const CFG = {
+      totalRows: AMUTHA_ROW_PLAN.length, // 19 rows (S..A)
+      totalGridCols: 28,
+      seatSpacingX: 1.04,
+      startX: -((28 - 1) * 1.04) / 2,
+
+      platformDepth: 1.48,
+      rowHeightDifference: 0.49,
+      startZ: -17.5,
+      crossAisleAfter1: 2,       // Between Q (r=2) and P (r=3)
+      crossAisleAfter2: 8,       // Between K (r=8) and J (r=9)
+      crossAisleGapZ: 2.6,
+
+      screenWidth: 27.6,
+      screenHeight: 27.6 / 2.39, // ≈ 11.548 (exact 2.39:1 DCI CinemaScope)
+      screenY: 9.0,              // bottom 3.23m (above stage deck), top 14.77m
+      screenZ: -26.0,
+      screenCurveDepth: 1.32,    // 4.8% depth, ~10.9° slight concave wrap
+      frontWallZ: -28.22,        // front face -27.82 -> 0.70m clear behind screen center (-27.12)
+
+      ceilingY: 16.2,
+      wallX: 16.5,
+      backWallZ: 20.6,
+      platformWidth: 32.4
+    };
+
+    // ============================================================
+    //  GLOBALS
+    // ============================================================
+    let scene, camera, renderer, controls, raycaster, mouse;
+    let seats = [];
+    let selectedSeat = null;
+    let inSeatPOV = false;
+    let currentPOVSeat = null;
+
+    let isTransitioning = false;
+    let transitionStart = 0;
+    const transitionDuration = 1000;
+    const startCamPos = new THREE.Vector3();
+    const startTarget = new THREE.Vector3();
+    const endCamPos = new THREE.Vector3();
+    const endTarget = new THREE.Vector3();
+
+    let lightsModeIndex = 2; // Default Dark (movie running)
+    const lightsModes = ['Normal', 'Bright', 'Dark'];
+    let projectorBeamOn = true;
+    let tintModeIndex = 0;
+    const tintModes = ['Normal', 'Cool', 'Warm', 'Red'];
+    const tintColors = [0xffffff, 0xc2dfff, 0xffe2b4, 0xff8a8a];
+    let mutedState = true;
+    let speedIndex = 0;
+    const speeds = [1, 0.5, 1.5, 2];
+    const speedLabels = ['1×', '0.5×', '1.5×', '2×'];
+    let autoOrbit = false;
+
+    // Live demo reel
+    let demoCanvas = null, demoCtx = null, demoTex = null;
+    let videoTexRef = null;
+    let usingDemoReel = true, demoPlaying = true, demoTimeSec = 0, lastDemoDrawMs = 0;
+    let videoSampleBlocked = false, lastVideoSampleTime = 0;
+    const videoSampleCanvas = document.createElement('canvas');
+    videoSampleCanvas.width = 8; videoSampleCanvas.height = 8;
+    const videoSampleCtx = videoSampleCanvas.getContext('2d', { willReadFrequently: true });
+    const currentSpillColor = new THREE.Color(0xffcfa2);
+    const targetSpillColor = new THREE.Color(0xffcfa2);
+    let baseSpillInt = 1.9, baseMidInt = 0.98, baseRearInt = 0.68;
+    let currentSeatEmissive = 0.14;
+
+    // Refs
+    const MAT = {};
+    let ambientLightRef, hemiLightRef, screenSpillRef, screenMidBounceRef, screenRearBounceRef;
+    let screenMaterialRef, screenGlowMatRef, ceilingBulbMatRef, ceilingCoveMatRef;
+    let rowLedMatRef, stairGlowMatRef, blueLedMatRef, boothGlowMatRef, exitSignMatRef;
+    let projectorLensMatRef, projectorBeamOuterRef, projectorBeamCoreRef, projectorDustRef, projectorDustVel, projectorBeamBounds;
+    const allHouseLights = [], wallLights = [], stairPointLights = [], exitPointLights = [];
+
+    init();
+    animate();
+
+    function init() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x070405);
+      scene.fog = new THREE.FogExp2(0x070405, 0.0064);
+
+      camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 340);
+      camera.position.set(0, 13.2, 16.2); // Iconic rear-center high view matching image_2.png!
+
+      renderer = new THREE.WebGLRenderer({ antialias: !(window.innerWidth <= 900 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)), powerPreference: 'high-performance', preserveDrawingBuffer: false });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, (window.innerWidth <= 900 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) ? 1.0 : 1.25));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 7.6, -15.0);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxDistance = 54;
+      controls.maxPolarAngle = Math.PI / 1.9;
+      controls.update();
+
+      raycaster = new THREE.Raycaster();
+      mouse = new THREE.Vector2();
+
+      buildSharedMaterials();
+      createLighting();
+      createAuditoriumShell();
+      createSteppedFloorAndStairs();
+      createScreenAndStage();
+      createRearProjectionBooth();
+      generateSeats();
+      applyLightsMode('Dark');
+      setupEventListeners();
+    }
+
+    // ============================================================
+    //  PROCEDURAL PBR TEXTURES
+    // ============================================================
+    function makeTex(canvas, rx = 1, ry = 1, srgb = true) {
+      const t = new THREE.CanvasTexture(canvas);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry);
+      if (srgb) t.encoding = THREE.sRGBEncoding;
+      return t;
+    }
+
+    function makeRedGridPanelMaps() {
+      const s = 256, c = document.createElement('canvas'), b = document.createElement('canvas');
+      c.width = b.width = s; c.height = b.height = s;
+      const ctx = c.getContext('2d'), bctx = b.getContext('2d');
+      ctx.fillStyle = '#c82d1d'; ctx.fillRect(0, 0, s, s);
+      bctx.fillStyle = '#b4b4b4'; bctx.fillRect(0, 0, s, s);
+      // Bold architectural square-grid paneling (image_2.png!)
+      ctx.strokeStyle = '#5c1008'; ctx.lineWidth = 6;
+      bctx.strokeStyle = '#202020'; bctx.lineWidth = 6;
+      for (let p = 0; p <= s; p += 64) {
+        ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, s); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(s, p); ctx.stroke();
+        bctx.beginPath(); bctx.moveTo(p, 0); bctx.lineTo(p, s); bctx.stroke();
+        bctx.beginPath(); bctx.moveTo(0, p); bctx.lineTo(s, p); bctx.stroke();
+      }
+      for (let i = 0; i < 800; i++) {
+        ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.06})`;
+        ctx.fillRect(Math.random() * s, Math.random() * s, 2, 2);
+      }
+      return { map: makeTex(c, 6, 3, true), bumpMap: makeTex(b, 6, 3, false) };
+    }
+
+    function makeAcousticDarkMaps(baseHex, rx = 8, ry = 10) {
+      const s = 256, c = document.createElement('canvas'), b = document.createElement('canvas');
+      c.width = b.width = s; c.height = b.height = s;
+      const ctx = c.getContext('2d'), bctx = b.getContext('2d');
+      ctx.fillStyle = baseHex; ctx.fillRect(0, 0, s, s);
+      bctx.fillStyle = '#888888'; bctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 2000; i++) {
+        const x = Math.random() * s, y = Math.random() * s, br = Math.random();
+        ctx.fillStyle = br > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.10)';
+        ctx.fillRect(x, y, 2, 2);
+        bctx.fillStyle = br > 0.5 ? '#bababa' : '#4a4a4a';
+        bctx.fillRect(x, y, 2, 2);
+      }
+      return { map: makeTex(c, rx, ry, true), bumpMap: makeTex(b, rx, ry, false) };
+    }
+
+    function makeCrimsonSeatMaps(baseHex, stitchHex) {
+      const s = 256, c = document.createElement('canvas'), b = document.createElement('canvas');
+      c.width = b.width = s; c.height = b.height = s;
+      const ctx = c.getContext('2d'), bctx = b.getContext('2d');
+      ctx.fillStyle = baseHex; ctx.fillRect(0, 0, s, s);
+      bctx.fillStyle = '#a0a0a0'; bctx.fillRect(0, 0, s, s);
+      // Tufted horizontal + center vertical stitching (matches image.png close-up!)
+      for (let y = 0; y < s; y += 48) {
+        ctx.fillStyle = stitchHex; ctx.fillRect(0, y, s, 4);
+        bctx.fillStyle = '#323232'; bctx.fillRect(0, y, s, 5);
+        const g = ctx.createLinearGradient(0, y + 4, 0, y + 46);
+        g.addColorStop(0, 'rgba(255,220,220,0.10)');
+        g.addColorStop(0.5, 'rgba(0,0,0,0.0)');
+        g.addColorStop(1, 'rgba(0,0,0,0.12)');
+        ctx.fillStyle = g; ctx.fillRect(0, y + 4, s, 42);
+      }
+      ctx.fillStyle = stitchHex;
+      ctx.fillRect(s * 0.24, 0, 3, s);
+      ctx.fillRect(s * 0.76, 0, 3, s);
+      bctx.fillStyle = '#3c3c3c';
+      bctx.fillRect(s * 0.24, 0, 4, s);
+      bctx.fillRect(s * 0.76, 0, 4, s);
+      return { map: makeTex(c, 1, 1, true), bumpMap: makeTex(b, 1, 1, false) };
+    }
+
+    function makeExitSignTex() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#200404'; ctx.fillRect(0, 0, 256, 96);
+      const g = ctx.createRadialGradient(128, 48, 10, 128, 48, 120);
+      g.addColorStop(0, '#ff9432'); g.addColorStop(0.7, '#d43a10'); g.addColorStop(1, '#580a06');
+      ctx.fillStyle = g; ctx.fillRect(8, 8, 240, 80);
+      ctx.strokeStyle = '#ffd2a0'; ctx.lineWidth = 4; ctx.strokeRect(8, 8, 240, 80);
+      ctx.fillStyle = '#fff9f2'; ctx.font = 'bold 58px Arial, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('EXIT', 128, 51);
+      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+    }
+
+    function buildSharedMaterials() {
+      const redGrid = makeRedGridPanelMaps();
+      const ceilMaps = makeAcousticDarkMaps('#0d0b0d', 10, 12);
+      const floorMaps = makeAcousticDarkMaps('#24262c', 12, 6);
+      const stairMaps = makeAcousticDarkMaps('#3a404a', 2, 2);
+      const crimsonMaps = makeCrimsonSeatMaps('#c2282e', '#6f1116');
+      const reservedMaps = makeCrimsonSeatMaps('#821620', '#48080e');
+      const goldMaps = makeCrimsonSeatMaps('#e8b84b', '#9e7418');
+
+      MAT.redWall = new THREE.MeshStandardMaterial({
+        map: redGrid.map, bumpMap: redGrid.bumpMap, bumpScale: 0.08,
+        color: 0xffffff, roughness: 0.68, metalness: 0.08,
+        emissive: 0x3b0905, emissiveIntensity: 0.25
+      });
+      MAT.darkWall = new THREE.MeshStandardMaterial({ color: 0x111014, roughness: 0.90, metalness: 0.06 });
+      MAT.blueDado = new THREE.MeshStandardMaterial({ color: 0x1c2860, roughness: 0.85, metalness: 0.08 });
+      MAT.ceiling = new THREE.MeshStandardMaterial({
+        map: ceilMaps.map, bumpMap: ceilMaps.bumpMap, bumpScale: 0.03,
+        color: 0x141214, roughness: 0.94, metalness: 0.04
+      });
+      MAT.carpet = new THREE.MeshStandardMaterial({
+        map: floorMaps.map, bumpMap: floorMaps.bumpMap, bumpScale: 0.03,
+        color: 0xffffff, roughness: 0.88, metalness: 0.06
+      });
+      MAT.stair = new THREE.MeshStandardMaterial({
+        map: stairMaps.map, bumpMap: stairMaps.bumpMap, bumpScale: 0.03,
+        color: 0xffffff, roughness: 0.80, metalness: 0.10
+      });
+      MAT.velvetBlack = new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 0.96, metalness: 0.02 });
+      MAT.silverTrim = new THREE.MeshStandardMaterial({ color: 0x9aa2ad, roughness: 0.35, metalness: 0.78 });
+      MAT.speaker = new THREE.MeshStandardMaterial({ color: 0x181a20, roughness: 0.56, metalness: 0.36 });
+
+      MAT.seatBase = new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.78, metalness: 0.28 });
+      MAT.seatArm = new THREE.MeshStandardMaterial({ color: 0x1b1a1c, roughness: 0.54, metalness: 0.28 });
+      MAT.seatBackShell = new THREE.MeshStandardMaterial({
+        color: 0x14151a, roughness: 0.58, metalness: 0.18,
+        emissive: 0x0e0f14, emissiveIntensity: 0.18
+      });
+
+      const mkSeat = (maps, hex, emBoost = 0) => new THREE.MeshStandardMaterial({
+        map: maps.map, bumpMap: maps.bumpMap, bumpScale: 0.04,
+        color: 0xffffff, roughness: 0.62, metalness: 0.04,
+        emissive: hex, emissiveIntensity: currentSeatEmissive + emBoost
+      });
+      MAT.seatStates = {
+        crimson: mkSeat(crimsonMaps, 0x9c181d, 0),
+        booked: mkSeat(reservedMaps, 0x620c14, -0.02),
+        selected: mkSeat(goldMaps, 0xc89828, 0.14)
+      };
+
+      MAT.stairGlow = new THREE.MeshStandardMaterial({
+        color: 0xd0e8ff, emissive: 0x6bb4ff, emissiveIntensity: 1.55, roughness: 0.3
+      });
+      stairGlowMatRef = MAT.stairGlow;
+
+      MAT.rowLed = new THREE.MeshStandardMaterial({
+        color: 0xffdea8, emissive: 0xff9d34, emissiveIntensity: 1.55, roughness: 0.28
+      });
+      rowLedMatRef = MAT.rowLed;
+
+      blueLedMatRef = new THREE.MeshStandardMaterial({
+        color: 0x99ccff, emissive: 0x2b82ff, emissiveIntensity: 2.0, roughness: 0.2
+      });
+
+      exitSignMatRef = new THREE.MeshStandardMaterial({
+        map: makeExitSignTex(), color: 0xffffff, emissive: 0xff6b24, emissiveIntensity: 1.6, roughness: 0.3
+      });
+    }
+
+    // ============================================================
+    //  ROW GEOMETRY HELPERS
+    // ============================================================
+    function computeColumnXPositions() {
+      const colX = [];
+      for (let c = 0; c < CFG.totalGridCols; c++) {
+        colX.push(CFG.startX + c * CFG.seatSpacingX);
+      }
+      return colX;
+    }
+
+    function rowZForIndex(r) {
+      let z = CFG.startZ + r * CFG.platformDepth;
+      if (r > CFG.crossAisleAfter1) z += CFG.crossAisleGapZ;
+      if (r > CFG.crossAisleAfter2) z += CFG.crossAisleGapZ;
+      return z;
+    }
+
+    function rowElevationForIndex(r) {
+      return r * CFG.rowHeightDifference;
+    }
+
+    // ============================================================
+    //  LIGHTING (Warm Gold Ceiling Clusters + Red Wall Glow + Blue Micro-LEDs)
+    // ============================================================
+    function createLighting() {
+      ambientLightRef = new THREE.AmbientLight(0x8a6c68, 0.26);
+      scene.add(ambientLightRef);
+
+      hemiLightRef = new THREE.HemisphereLight(0xffddb8, 0x221010, 0.34);
+      scene.add(hemiLightRef);
+
+      [[-11, 14.5, -14], [11, 14.5, -14], [-11, 14.5, -1], [11, 14.5, -1], [-11, 14.5, 12], [11, 14.5, 12]].forEach(p => {
+        const l = new THREE.PointLight(0xffe0a8, 0.56, 36, 1.6);
+        l.position.set(p[0], p[1], p[2]);
+        scene.add(l);
+        allHouseLights.push({ light: l, base: 0.56 });
+      });
+
+      // Live screen bounce lights
+      screenSpillRef = new THREE.PointLight(0xffcfa2, 1.9, 74, 1.16);
+      screenSpillRef.position.set(0, CFG.screenY + 0.4, CFG.screenZ + 5.2);
+      scene.add(screenSpillRef);
+
+      screenMidBounceRef = new THREE.PointLight(0xf0c29e, 0.98, 60, 1.28);
+      screenMidBounceRef.position.set(0, 13.0, -3.5);
+      scene.add(screenMidBounceRef);
+
+      screenRearBounceRef = new THREE.PointLight(0xdca896, 0.68, 52, 1.32);
+      screenRearBounceRef.position.set(0, 13.8, 12.0);
+      scene.add(screenRearBounceRef);
+
+      // Subtle signature red wall wash lights (image.png upper sides!)
+      [-18, -6, 6, 14].forEach(z => {
+        [-1, 1].forEach(side => {
+          const wl = new THREE.PointLight(0xff3824, 0.46, 22, 1.65);
+          wl.position.set(side * (CFG.wallX - 2.2), 10.6, z);
+          scene.add(wl);
+          wallLights.push({ light: wl, base: 0.46 });
+        });
+      });
+
+      // Dual staircase blue-tinted footlights (matches image_2.png!)
+      const colX = computeColumnXPositions();
+      const leftAx = (colX[6] + colX[7]) / 2;
+      const rightAx = (colX[20] + colX[21]) / 2;
+      [4, 10, 15].forEach(r => {
+        [leftAx, rightAx].forEach(ax => {
+          const sl = new THREE.PointLight(0x5fa8ff, 0.54, 14, 1.6);
+          sl.position.set(ax, rowElevationForIndex(r) + 1.1, rowZForIndex(r) + 0.7);
+          scene.add(sl);
+          stairPointLights.push(sl);
+        });
+      });
+
+      // Amber EXIT sign glow beneath cantilevered red wing soffit
+      [-1, 1].forEach(side => {
+        const ex = new THREE.PointLight(0xff7228, 0.45, 14, 1.6);
+        ex.position.set(side * (CFG.wallX - 1.6), 4.6, -12.0);
+        scene.add(ex);
+        exitPointLights.push(ex);
+      });
+    }
+
+    // ============================================================
+    //  AUDITORIUM SHELL (Bold Red Grid Walls + Angled Wing + Spotlight Clusters)
+    // ============================================================
+    function createAuditoriumShell() {
+      const baseFloor = new THREE.Mesh(new THREE.PlaneGeometry(CFG.wallX * 2 + 2, 54), MAT.velvetBlack);
+      baseFloor.rotation.x = -Math.PI / 2;
+      baseFloor.position.set(0, 0, -4.0);
+      scene.add(baseFloor);
+
+      const frontApron = new THREE.Mesh(new THREE.PlaneGeometry(CFG.wallX * 2 + 1, 10.2), MAT.carpet);
+      frontApron.rotation.x = -Math.PI / 2;
+      frontApron.position.set(0, 0.02, -22.2);
+      scene.add(frontApron);
+
+      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(CFG.wallX * 2 + 2, 54), MAT.ceiling);
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.set(0, CFG.ceilingY, -4.0);
+      ceiling.name = 'auditorium_ceiling';
+      scene.add(ceiling);
+
+      // Twin movie-reactive ceiling cove light strips
+      ceilingCoveMatRef = new THREE.MeshStandardMaterial({
+        color: 0xffd2a8, emissive: 0xff5a32, emissiveIntensity: 0.62, roughness: 0.25
+      });
+      const coveGeo = new THREE.BoxGeometry(0.20, 0.09, 46.0);
+      [-1, 1].forEach(side => {
+        const cove = new THREE.Mesh(coveGeo, ceilingCoveMatRef);
+        cove.position.set(side * (CFG.wallX - 1.1), CFG.ceilingY - 0.16, -3.8);
+        scene.add(cove);
+      });
+
+      // Signature warm-gold 2x2 / 2x1 ceiling spotlight clusters (image_2.png!)
+      ceilingBulbMatRef = new THREE.MeshStandardMaterial({
+        color: 0xfff4dc, emissive: 0xffcc6e, emissiveIntensity: 1.0, roughness: 0.2
+      });
+      const bulbGeo = new THREE.CylinderGeometry(0.20, 0.24, 0.14, 10);
+      const pts = [];
+      [-20, -13, -6, 1, 8, 15].forEach(z => {
+        [-11.8, -10.8, -0.5, 0.5, 10.8, 11.8].forEach(x => pts.push([x, z]));
+        [-6.0, 6.0].forEach(x => pts.push([x, z]));
+      });
+      const bulbInst = new THREE.InstancedMesh(bulbGeo, ceilingBulbMatRef, pts.length);
+      const d = new THREE.Object3D();
+      pts.forEach((p, idx) => {
+        d.position.set(p[0], CFG.ceilingY - 0.12, p[1]);
+        d.rotation.set(0, 0, 0);
+        d.updateMatrix();
+        bulbInst.setMatrixAt(idx, d.matrix);
+      });
+      bulbInst.instanceMatrix.needsUpdate = true;
+      scene.add(bulbInst);
+
+      // Tiny blue Dolby ceiling micro-LED accents (image_2.png!)
+      const bDotGeo = new THREE.BoxGeometry(0.16, 0.08, 0.16);
+      const bPts = [];
+      [-18, -10, -2, 6, 14].forEach(z => {
+        [-6.6, 6.6].forEach(x => bPts.push([x, z]));
+      });
+      const bInst = new THREE.InstancedMesh(bDotGeo, blueLedMatRef, bPts.length);
+      bPts.forEach((p, idx) => {
+        d.position.set(p[0], CFG.ceilingY - 0.18, p[1]);
+        d.updateMatrix();
+        bInst.setMatrixAt(idx, d.matrix);
+      });
+      bInst.instanceMatrix.needsUpdate = true;
+      scene.add(bInst);
+
+      // Side walls: signature vermilion-red grid panels + angled cantilevered red soffit wing + blue dado (image.png & image_2.png!)
+      [-1, 1].forEach(side => {
+        const backWallPanel = new THREE.Mesh(new THREE.BoxGeometry(0.5, CFG.ceilingY, 54), MAT.darkWall);
+        backWallPanel.position.set(side * CFG.wallX, CFG.ceilingY / 2, -4.0);
+        scene.add(backWallPanel);
+
+        // Tall upper red grid wall
+        const upperRed = new THREE.Mesh(new THREE.BoxGeometry(0.28, CFG.ceilingY - 6.8, 49.0), MAT.redWall);
+        upperRed.position.set(side * (CFG.wallX - 0.30), 6.8 + (CFG.ceilingY - 6.8) / 2, -3.5);
+        scene.add(upperRed);
+
+        // Signature sloped/angled cantilevered red wing band mid-wall (image_2.png!)
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.2, 49.0), MAT.redWall);
+        wing.position.set(side * (CFG.wallX - 0.72), 5.6, -3.5);
+        wing.rotation.z = -side * 0.24;
+        scene.add(wing);
+
+        // Dark horizontal speaker trim band
+        const spkBand = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.75, 49.0), MAT.darkWall);
+        spkBand.position.set(side * (CFG.wallX - 0.44), 9.4, -3.5);
+        scene.add(spkBand);
+
+        // Lower dark blue/indigo acoustic dado (visible in image.png upper rear!)
+        const dado = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.4, 49.0), MAT.blueDado);
+        dado.position.set(side * (CFG.wallX - 0.32), 2.2, -3.5);
+        scene.add(dado);
+
+        // 5 matte-black surround speakers per side with blue indicator LED (image_2.png!)
+        [-21, -12, -3, 6, 14].forEach(z => {
+          const spk = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.35, 0.92), MAT.speaker);
+          spk.position.set(side * (CFG.wallX - 0.78), 10.1, z);
+          scene.add(spk);
+
+          const led = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.10), blueLedMatRef);
+          led.position.set(side * (CFG.wallX - 1.14), 9.52, z);
+          scene.add(led);
+        });
+
+        // Warm amber EXIT signs tucked cleanly under the cantilevered red wing (image_2.png!)
+        [-19, -11.5].forEach(z => {
+          const sign = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.38, 0.92), exitSignMatRef);
+          sign.position.set(side * (CFG.wallX - 0.82), 4.25, z);
+          scene.add(sign);
+        });
+      });
+
+
+      // Symmetrical EXIT doorways aligned with both cross-aisles (Q–P and K–J)
+      const exFrameMat = new THREE.MeshStandardMaterial({ color: 0x141418, roughness: 0.84, metalness: 0.25 });
+      const exDoorMat = new THREE.MeshStandardMaterial({ color: 0x060608, roughness: 0.94 });
+      [CFG.crossAisleAfter1, CFG.crossAisleAfter2].forEach(afterIdx => {
+        const exZ = rowZForIndex(afterIdx) + CFG.platformDepth + CFG.crossAisleGapZ * 0.5;
+        const exY = rowElevationForIndex(afterIdx + 1);
+        [-1, 1].forEach(side => {
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.05, 1.95), exFrameMat);
+          frame.position.set(side * (CFG.wallX - 0.42), exY + 1.52, exZ);
+          scene.add(frame);
+          const door = new THREE.Mesh(new THREE.BoxGeometry(0.36, 2.85, 1.72), exDoorMat);
+          door.position.set(side * (CFG.wallX - 0.44), exY + 1.42, exZ);
+          scene.add(door);
+          const sign = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.38, 0.96), exitSignMatRef);
+          sign.position.set(side * (CFG.wallX - 0.52), exY + 3.30, exZ);
+          scene.add(sign);
+        });
+      });
+      // Back wall
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(CFG.wallX * 2 + 2, CFG.ceilingY, 0.6), MAT.darkWall);
+      backWall.position.set(0, CFG.ceilingY / 2, CFG.backWallZ);
+      scene.add(backWall);
+    }
+
+    // ============================================================
+    //  STEPPED FLOOR, FULL-ROW LEDS & DUAL BLUE-TINTED STAIRCASES
+    // ============================================================
+    function createSteppedFloorAndStairs() {
+      const colX = computeColumnXPositions();
+      const leftAx = (colX[6] + colX[7]) / 2;
+      const rightAx = (colX[20] + colX[21]) / 2;
+      const stairW = CFG.seatSpacingX * 2.0;
+
+      const rowLedGeo = new THREE.BoxGeometry(CFG.platformWidth * 0.94, 0.032, 0.045);
+      const rowLedInst = new THREE.InstancedMesh(rowLedGeo, MAT.rowLed, CFG.totalRows);
+
+      const stairStripGeo = new THREE.BoxGeometry(stairW * 0.90, 0.038, 0.055);
+      const stairStripInst = new THREE.InstancedMesh(stairStripGeo, MAT.stairGlow, CFG.totalRows * 2);
+
+      const d = new THREE.Object3D();
+      let si = 0;
+
+      for (let r = 0; r < CFG.totalRows; r++) {
+        const elev = rowElevationForIndex(r);
+        const rowZ = rowZForIndex(r);
+        const slabBottomY = Math.max(0, elev - CFG.rowHeightDifference - 0.08);
+        const slabH = Math.max(0.14, elev - slabBottomY);
+
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(CFG.platformWidth, slabH, CFG.platformDepth), MAT.carpet);
+        slab.position.set(0, slabBottomY + slabH / 2, rowZ + CFG.platformDepth / 2);
+        scene.add(slab);
+
+        const riserBottomY = r === 0 ? 0 : rowElevationForIndex(r - 1);
+        const riserH = Math.max(0.1, elev - riserBottomY);
+        const riser = new THREE.Mesh(new THREE.BoxGeometry(CFG.platformWidth, riserH, 0.08), MAT.velvetBlack);
+        riser.position.set(0, riserBottomY + riserH / 2, rowZ + 0.04);
+        scene.add(riser);
+
+        // Full-width warm amber row-edge LED strip
+        d.position.set(0, Math.max(0.05, elev - 0.06), rowZ - 0.01);
+        d.rotation.set(0, 0, 0);
+        d.updateMatrix();
+        rowLedInst.setMatrixAt(r, d.matrix);
+
+        // Dual blue-tinted cinema staircases (image_2.png!)
+        [leftAx, rightAx].forEach(ax => {
+          const tread = new THREE.Mesh(new THREE.BoxGeometry(stairW, 0.07, CFG.platformDepth * 0.96), MAT.stair);
+          tread.position.set(ax, elev + 0.035, rowZ + CFG.platformDepth / 2);
+          scene.add(tread);
+
+          d.position.set(ax, elev + 0.08, rowZ + 0.06);
+          d.updateMatrix();
+          stairStripInst.setMatrixAt(si++, d.matrix);
+        });
+      }
+
+      rowLedInst.instanceMatrix.needsUpdate = true;
+      stairStripInst.instanceMatrix.needsUpdate = true;
+      scene.add(rowLedInst);
+      scene.add(stairStripInst);
+
+      // Both cross-aisle walkways (Q–P and K–J)
+      [CFG.crossAisleAfter1, CFG.crossAisleAfter2].forEach(afterIdx => {
+        const aStart = rowZForIndex(afterIdx) + CFG.platformDepth;
+        const aDepth = rowZForIndex(afterIdx + 1) - aStart;
+        const aElev = rowElevationForIndex(afterIdx + 1);
+        const prevElev = rowElevationForIndex(afterIdx);
+        const walk = new THREE.Mesh(new THREE.BoxGeometry(CFG.platformWidth, 0.14, aDepth), MAT.carpet);
+        walk.position.set(0, aElev - 0.07, aStart + aDepth / 2);
+        scene.add(walk);
+
+        const walkRiserH = Math.max(0.1, aElev - prevElev);
+        const walkRiser = new THREE.Mesh(new THREE.BoxGeometry(CFG.platformWidth, walkRiserH, 0.08), MAT.velvetBlack);
+        walkRiser.position.set(0, prevElev + walkRiserH / 2, aStart + 0.04);
+        scene.add(walkRiser);
+      });
+
+      // Rear walkway behind Row A
+      const topZ = rowZForIndex(CFG.totalRows - 1) + CFG.platformDepth;
+      const topElev = rowElevationForIndex(CFG.totalRows - 1);
+      const rearWalk = new THREE.Mesh(
+        new THREE.BoxGeometry(CFG.platformWidth, 0.16, Math.max(2.0, CFG.backWallZ - topZ)),
+        MAT.carpet
+      );
+      rearWalk.position.set(0, topElev - 0.08, topZ + (CFG.backWallZ - topZ) / 2);
+      scene.add(rearWalk);
+    }
+
+    // ============================================================
+    //  CURVED 2.39:1 SCREEN & SLEEK STAGE APRON (image_2.png!)
+    // ============================================================
+    function createConcavePlaneGeometry(w, h, segX, curve, refWidth = w) {
+      const geo = new THREE.PlaneGeometry(w, h, segX, 1);
+      const pos = geo.attributes.position;
+      const halfRef = refWidth / 2;
+      for (let i = 0; i < pos.count; i++) {
+        const nx = THREE.MathUtils.clamp(pos.getX(i) / halfRef, -1, 1);
+        pos.setZ(i, -curve * (1 - nx * nx));
+      }
+      pos.needsUpdate = true;
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function createConcaveFlange(w, y, zFront, zBack, segX, curve, refWidth) {
+      const positions = [], halfRef = refWidth / 2, hw = w / 2;
+      for (let i = 0; i < segX; i++) {
+        const x0 = -hw + (w * i) / segX;
+        const x1 = -hw + (w * (i + 1)) / segX;
+        const zf0 = zFront - curve * (1 - Math.pow(THREE.MathUtils.clamp(x0 / halfRef, -1, 1), 2));
+        const zf1 = zFront - curve * (1 - Math.pow(THREE.MathUtils.clamp(x1 / halfRef, -1, 1), 2));
+        positions.push(x0, y, zf0, x1, y, zf1, x1, y, zBack, x0, y, zf0, x1, y, zBack, x0, y, zBack);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function createScreenAndStage() {
+      const W = CFG.screenWidth, H = CFG.screenHeight, Y = CFG.screenY, Z = CFG.screenZ, c = CFG.screenCurveDepth;
+      const frontWallZ = Z - c - 0.90; // 0.70m clearance behind screen center
+
+      const frontWall = new THREE.Mesh(new THREE.BoxGeometry(CFG.wallX * 2 + 2, CFG.ceilingY, 0.8), MAT.velvetBlack);
+      frontWall.position.set(0, CFG.ceilingY / 2, frontWallZ);
+      scene.add(frontWall);
+
+      const tex = createVideoTexture();
+      screenMaterialRef = new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.08,
+        color: 0xffffff, roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide
+      });
+
+      const screen = new THREE.Mesh(createConcavePlaneGeometry(W, H, 48, c), screenMaterialRef);
+      screen.position.set(0, Y, Z + 0.2);
+      screen.name = 'cinema_screen';
+      scene.add(screen);
+
+      screenGlowMatRef = new THREE.MeshBasicMaterial({
+        color: 0xffcfa2, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false
+      });
+      const glow = new THREE.Mesh(createConcavePlaneGeometry(W * 1.025, H * 1.035, 40, c, W), screenGlowMatRef);
+      glow.position.set(0, Y, Z + 0.12);
+      scene.add(glow);
+
+      const maskMat = new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 0.96, metalness: 0.02, side: THREE.DoubleSide });
+      const topF = new THREE.Mesh(createConcavePlaneGeometry(W + 0.8, 0.40, 48, c, W), maskMat);
+      topF.position.set(0, Y + H / 2 + 0.20, Z + 0.21); scene.add(topF);
+      const botF = new THREE.Mesh(createConcavePlaneGeometry(W + 0.8, 0.40, 48, c, W), maskMat);
+      botF.position.set(0, Y - H / 2 - 0.20, Z + 0.21); scene.add(botF);
+
+      scene.add(new THREE.Mesh(createConcaveFlange(W + 0.8, Y + H / 2 + 0.40, Z + 0.21, frontWallZ + 0.35, 48, c, W), maskMat));
+      scene.add(new THREE.Mesh(createConcaveFlange(W + 0.8, Y - H / 2 - 0.40, Z + 0.21, frontWallZ + 0.35, 48, c, W), maskMat));
+
+      const wingDepth = (Z + 0.30) - frontWallZ;
+      [-1, 1].forEach(side => {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.40, H + 0.80, wingDepth), MAT.velvetBlack);
+        wing.position.set(side * (W / 2 + 0.20), Y, frontWallZ + wingDepth / 2);
+        scene.add(wing);
+      });
+
+      // Raised sleek black stage apron with brushed silver front trim (image_2.png!)
+      const stageDeck = new THREE.Mesh(new THREE.BoxGeometry(W + 2.6, 2.0, 4.4), MAT.darkWall);
+      stageDeck.position.set(0, 1.0, Z + 2.3);
+      scene.add(stageDeck);
+
+      const stageTrimTop = new THREE.Mesh(new THREE.BoxGeometry(W + 2.64, 0.08, 0.12), MAT.silverTrim);
+      stageTrimTop.position.set(0, 2.02, Z + 4.48);
+      scene.add(stageTrimTop);
+
+      const stageTrimBot = new THREE.Mesh(new THREE.BoxGeometry(W + 2.64, 0.06, 0.10), MAT.silverTrim);
+      stageTrimBot.position.set(0, 0.05, Z + 4.48);
+      scene.add(stageTrimBot);
+
+      // Subtle red safety markers flanking screen apron
+      const redMarkerMat = new THREE.MeshStandardMaterial({ color: 0xd42222, emissive: 0x991212, emissiveIntensity: 0.9 });
+      [W / 2 - 1.2, W / 2 - 0.4].forEach(rx => {
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.9, 10), redMarkerMat);
+        cyl.position.set(rx, 0.48, Z + 4.9); scene.add(cyl);
+      });
+    }
+
+    // ============================================================
+    //  REAR PROJECTION BOOTH + VOLUMETRIC BEAM + DUST MOTES
+    // ============================================================
+    function makeBeamFadeTexture() {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0.0, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.20, 'rgba(255,255,255,0.44)');
+      g.addColorStop(0.65, 'rgba(255,255,255,0.16)');
+      g.addColorStop(1.0, 'rgba(255,255,255,0.03)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 256);
+      const img = ctx.getImageData(0, 0, 64, 256);
+      for (let y = 0; y < 256; y++) {
+        for (let x = 0; x < 64; x++) {
+          const nx = (x / 63) * 2 - 1;
+          img.data[(y * 64 + x) * 4 + 3] = Math.round(img.data[(y * 64 + x) * 4 + 3] * Math.max(0, 1 - nx * nx * 0.72));
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function buildBeamFrustumGeo(lensPos, screenCenter, sw, sh, lw = 0.46, lh = 0.24) {
+      const lhw = lw / 2, lhh = lh / 2, shw = sw / 2, shh = sh / 2;
+      const l0 = [lensPos.x - lhw, lensPos.y + lhh, lensPos.z], l1 = [lensPos.x + lhw, lensPos.y + lhh, lensPos.z];
+      const l2 = [lensPos.x + lhw, lensPos.y - lhh, lensPos.z], l3 = [lensPos.x - lhw, lensPos.y - lhh, lensPos.z];
+      const s0 = [screenCenter.x - shw, screenCenter.y + shh, screenCenter.z], s1 = [screenCenter.x + shw, screenCenter.y + shh, screenCenter.z];
+      const s2 = [screenCenter.x + shw, screenCenter.y - shh, screenCenter.z], s3 = [screenCenter.x - shw, screenCenter.y - shh, screenCenter.z];
+      const pos = [], uvs = [];
+      const quad = (a, b, c, d) => { pos.push(...a, ...b, ...c, ...a, ...c, ...d); uvs.push(0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0); };
+      quad(l0, l1, s1, s0); quad(l1, l2, s2, s1); quad(l2, l3, s3, s2); quad(l3, l0, s0, s3);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      return geo;
+    }
+
+    function createRearProjectionBooth() {
+      const boothY = 13.6;
+      const wallZ = CFG.backWallZ - 0.36;
+      const lensPos = new THREE.Vector3(0, boothY - 0.12, wallZ - 1.12);
+      const screenTarget = new THREE.Vector3(0, CFG.screenY, CFG.screenZ + 0.2);
+
+      const group = new THREE.Group();
+      group.name = 'projection_booth';
+
+      const facade = new THREE.Mesh(new THREE.BoxGeometry(16.0, 4.4, 0.28), MAT.darkWall);
+      facade.position.set(0, boothY + 0.1, wallZ);
+      group.add(facade);
+
+      boothGlowMatRef = new THREE.MeshStandardMaterial({
+        color: 0xffe4c4, emissive: 0xffb86c, emissiveIntensity: 1.4, roughness: 0.2
+      });
+      const bezelMat = new THREE.MeshStandardMaterial({ color: 0x161418, roughness: 0.5, metalness: 0.72 });
+
+      // Side observation glass ports + rear surround speakers (image.png!)
+      [[-3.8, 1.35, 1.0], [3.8, 1.35, 1.0]].forEach(p => {
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(p[1] + 0.2, p[2] + 0.2, 0.22), bezelMat);
+        bezel.position.set(p[0], boothY, wallZ - 0.12); group.add(bezel);
+        const glass = new THREE.Mesh(new THREE.PlaneGeometry(p[1], p[2]), boothGlowMatRef);
+        glass.position.set(p[0], boothY, wallZ - 0.24); glass.rotation.y = Math.PI; group.add(glass);
+      });
+      [-6.5, 6.5].forEach(bx => {
+        const rs = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.3, 0.65), MAT.speaker);
+        rs.position.set(bx, boothY - 0.4, wallZ - 0.42); group.add(rs);
+      });
+
+      const mainBezel = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.65, 0.26), bezelMat);
+      mainBezel.position.set(0, boothY, wallZ - 0.12); group.add(mainBezel);
+      const recess = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.35), MAT.velvetBlack);
+      recess.position.set(0, boothY, wallZ - 0.26); recess.rotation.y = Math.PI; group.add(recess);
+
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1.45, 0.84, 1.32),
+        new THREE.MeshStandardMaterial({ color: 0x222024, roughness: 0.48, metalness: 0.65 })
+      );
+      body.position.set(0, boothY - 0.14, wallZ - 0.52); group.add(body);
+
+      const lensGroup = new THREE.Group();
+      lensGroup.position.copy(lensPos); lensGroup.lookAt(screenTarget);
+      const barrel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.34, 0.64, 16),
+        new THREE.MeshStandardMaterial({ color: 0x151518, roughness: 0.32, metalness: 0.85 })
+      );
+      barrel.rotation.x = Math.PI / 2; barrel.position.z = 0.05; lensGroup.add(barrel);
+      projectorLensMatRef = new THREE.MeshBasicMaterial({ color: 0xffe8c8 });
+      const lensGlass = new THREE.Mesh(new THREE.CircleGeometry(0.24, 16), projectorLensMatRef);
+      lensGlass.position.z = 0.38; lensGroup.add(lensGlass);
+      group.add(lensGroup);
+
+      scene.add(group);
+
+      const beamTex = makeBeamFadeTexture();
+      projectorBeamOuterRef = new THREE.Mesh(
+        buildBeamFrustumGeo(lensPos, screenTarget, CFG.screenWidth * 0.98, CFG.screenHeight * 0.98, 0.46, 0.24),
+        new THREE.MeshBasicMaterial({
+          map: beamTex, color: 0xffcfa2, transparent: true, opacity: 0.15,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+        })
+      );
+      scene.add(projectorBeamOuterRef);
+
+      projectorBeamCoreRef = new THREE.Mesh(
+        buildBeamFrustumGeo(lensPos, screenTarget, CFG.screenWidth * 0.72, CFG.screenHeight * 0.72, 0.28, 0.15),
+        new THREE.MeshBasicMaterial({
+          map: beamTex, color: 0xfff2dc, transparent: true, opacity: 0.10,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+        })
+      );
+      scene.add(projectorBeamCoreRef);
+
+      const dustCount = 150;
+      const dustPos = new Float32Array(dustCount * 3);
+      projectorDustVel = new Float32Array(dustCount * 3);
+      for (let i = 0; i < dustCount; i++) {
+        const u = Math.pow(Math.random(), 0.8);
+        const hw = THREE.MathUtils.lerp(0.25, CFG.screenWidth * 0.46, u);
+        const hh = THREE.MathUtils.lerp(0.15, CFG.screenHeight * 0.46, u);
+        dustPos[i * 3] = THREE.MathUtils.lerp(lensPos.x, screenTarget.x, u) + (Math.random() - 0.5) * 2 * hw;
+        dustPos[i * 3 + 1] = THREE.MathUtils.lerp(lensPos.y, screenTarget.y, u) + (Math.random() - 0.5) * 2 * hh;
+        dustPos[i * 3 + 2] = THREE.MathUtils.lerp(lensPos.z, screenTarget.z, u);
+        projectorDustVel[i * 3] = (Math.random() - 0.5) * 0.012;
+        projectorDustVel[i * 3 + 1] = (Math.random() - 0.35) * 0.010;
+        projectorDustVel[i * 3 + 2] = (Math.random() - 0.5) * 0.014;
+      }
+      const dGeo = new THREE.BufferGeometry();
+      dGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+      projectorDustRef = new THREE.Points(dGeo, new THREE.PointsMaterial({
+        color: 0xffe8c8, size: 0.14, transparent: true, opacity: 0.5,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      scene.add(projectorDustRef);
+      projectorBeamBounds = { lensPos, screenTarget };
+    }
+
+    // ============================================================
+    //  CRIMSON PLUSH / BLACK-SHELL SEATS (432 exact seats, A–S)
+    // ============================================================
+    function generateSeats() {
+      const colX = computeColumnXPositions();
+      const seatScale = 0.84;
+
+      const cushionGeo = new THREE.BoxGeometry(0.92, 0.22, 0.80);
+      const backLowerGeo = new THREE.BoxGeometry(0.92, 0.80, 0.22);
+      const headrestGeo = new THREE.BoxGeometry(0.84, 0.24, 0.20);
+      const backShellGeo = new THREE.BoxGeometry(0.76, 0.78, 0.05);
+      const baseGeo = new THREE.BoxGeometry(0.70, 0.32, 0.62);
+      const armGeo = new THREE.BoxGeometry(0.11, 0.42, 0.82);
+      const armPadGeo = new THREE.BoxGeometry(0.14, 0.09, 0.84);
+      const cupGeo = new THREE.CylinderGeometry(0.08, 0.075, 0.08, 10);
+
+      let count = 0;
+
+      for (let r = 0; r < AMUTHA_ROW_PLAN.length; r++) {
+        const def = AMUTHA_ROW_PLAN[r];
+        const elev = rowElevationForIndex(r);
+        const rowZ = rowZForIndex(r);
+        const seatZ = rowZ + CFG.platformDepth * 0.56;
+
+        for (const block of def.blocks) {
+          for (let j = 0; j < block.count; j++) {
+            const c = block.startCol + j;
+            const x = colX[c];
+            const seatNum = block.startNum + j;
+            const seatId = `${def.letter}${seatNum}`;
+            const isReserved = RESERVED_SEAT_IDS.has(seatId);
+            const isHighlight = seatId === HIGHLIGHT_SEAT_ID;
+            const stateKey = isHighlight ? 'selected' : (isReserved ? 'booked' : 'crimson');
+            const mat = MAT.seatStates[stateKey];
+
+            const seatGroup = new THREE.Group();
+
+            const cushion = new THREE.Mesh(cushionGeo, mat);
+            cushion.position.set(0, 0.48, 0.05); seatGroup.add(cushion);
+
+            const back = new THREE.Mesh(backLowerGeo, mat);
+            back.position.set(0, 0.98, -0.34); back.rotation.x = -0.10; seatGroup.add(back);
+
+            const head = new THREE.Mesh(headrestGeo, mat);
+            head.position.set(0, 1.46, -0.40); head.rotation.x = -0.06; seatGroup.add(head);
+
+            // Signature matte charcoal-black rear shell framed by crimson upper rim (image_2.png!)
+            const shell = new THREE.Mesh(backShellGeo, MAT.seatBackShell);
+            shell.position.set(0, 1.00, -0.47); shell.rotation.x = -0.08; seatGroup.add(shell);
+
+            const base = new THREE.Mesh(baseGeo, MAT.seatBase);
+            base.position.set(0, 0.18, 0); seatGroup.add(base);
+
+            [-0.51, 0.51].forEach(ax => {
+              const arm = new THREE.Mesh(armGeo, MAT.seatBase);
+              arm.position.set(ax, 0.62, 0.02); seatGroup.add(arm);
+              const pad = new THREE.Mesh(armPadGeo, MAT.seatArm);
+              pad.position.set(ax, 0.85, 0.02); seatGroup.add(pad);
+              const cup = new THREE.Mesh(cupGeo, MAT.seatBase);
+              cup.position.set(ax, 0.84, 0.42); seatGroup.add(cup);
+            });
+
+            seatGroup.scale.setScalar(seatScale);
+            seatGroup.position.set(x, elev + 0.08, seatZ);
+            seatGroup.rotation.y = Math.PI;
+
+            seatGroup.userData = {
+              isSeat: true, seatId, row: def.letter, rowIndex: r,
+              seatNumber: seatNum, section: block.section, tier: def.tier,
+              isReserved, baseStateKey: isReserved ? 'booked' : 'crimson', elevation: elev,
+              worldX: x, worldY: elev + 0.08, worldZ: seatZ,
+              eyeX: x, eyeY: elev + 0.08 + 1.24 * seatScale, eyeZ: seatZ + 0.18 * seatScale,
+              seatMeshes: [cushion, back, head]
+            };
+
+            if (isHighlight) selectedSeat = seatGroup;
+            scene.add(seatGroup);
+            seats.push(seatGroup);
+            count++;
+          }
+        }
+      }
+
+      document.getElementById('total-seats-display').textContent = count;
+      console.log(`Generated ${count} exact seats (Amutha A–S).`);
+    }
+
+    function applySeatMaterial(seatGroup, key) {
+      const mat = MAT.seatStates[key];
+      if (!mat) return;
+      seatGroup.userData.seatMeshes.forEach(m => { m.material = mat; });
+    }
+
+    // ============================================================
+    //  SCREEN RUNNER (Native 2.39:1 Demo Reel + Local Video Loader)
+    // ============================================================
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return '0:00';
+      return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+    }
+
+    function createDemoReelCanvas() {
+      demoCanvas = document.createElement('canvas');
+      demoCanvas.width = 960; demoCanvas.height = 402;
+      demoCtx = demoCanvas.getContext('2d');
+      drawDemoReelFrame(0);
+      demoTex = new THREE.CanvasTexture(demoCanvas);
+      demoTex.encoding = THREE.sRGBEncoding;
+      demoTex.minFilter = THREE.LinearFilter;
+      demoTex.magFilter = THREE.LinearFilter;
+      return demoTex;
+    }
+
+    function drawDemoReelFrame(t) {
+      const w = demoCanvas.width, h = demoCanvas.height, ctx = demoCtx;
+      const idx = Math.floor((t % 36) / 12);
+      const localT = (t % 12) / 12;
+
+      if (idx === 0) {
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, '#2a0808'); g.addColorStop(0.5, '#7e1e18'); g.addColorStop(1, '#201028');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        const sun = ctx.createRadialGradient(w * 0.5, h * 0.52, 20, w * 0.5, h * 0.52, 320);
+        sun.addColorStop(0, 'rgba(255,212,140,0.45)'); sun.addColorStop(1, 'rgba(180,30,20,0)');
+        ctx.fillStyle = sun; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#fff4e8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = 'bold 76px "Segoe UI", Arial, sans-serif';
+        ctx.fillText('AMUTHA THEATRE', w / 2, h * 0.45);
+        ctx.font = '600 22px "Segoe UI", Arial, sans-serif';
+        ctx.fillStyle = '#ffd29c';
+        ctx.fillText('2.39:1 CINEMASCOPE  •  3D VIRTUAL AUDITORIUM', w / 2, h * 0.62);
+      } else if (idx === 1) {
+        const sky = ctx.createLinearGradient(0, 0, 0, h * 0.62);
+        sky.addColorStop(0, '#120612'); sky.addColorStop(0.5, '#8a2818'); sky.addColorStop(1, '#ffcf76');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+        const sx = w * 0.5 + Math.cos(t * 0.14) * 55;
+        const sun = ctx.createRadialGradient(sx, h * 0.56, 8, sx, h * 0.56, 200);
+        sun.addColorStop(0, 'rgba(255,250,220,0.98)'); sun.addColorStop(0.3, 'rgba(255,180,82,0.5)'); sun.addColorStop(1, 'rgba(220,70,20,0)');
+        ctx.fillStyle = sun; ctx.fillRect(0, 0, w, h);
+        const sea = ctx.createLinearGradient(0, h * 0.58, 0, h);
+        sea.addColorStop(0, '#6a261a'); sea.addColorStop(1, '#120608');
+        ctx.fillStyle = sea; ctx.fillRect(0, h * 0.58, w, h * 0.42);
+      } else {
+        const bg = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * 0.6);
+        bg.addColorStop(0, '#183868'); bg.addColorStop(0.55, '#0b1424'); bg.addColorStop(1, '#04060c');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+        ctx.globalAlpha = Math.max(0.25, localT < 0.15 ? localT / 0.15 : (localT > 0.85 ? (1 - localT) / 0.15 : 1));
+        ctx.fillStyle = '#f6f0e4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = 'bold 68px "Segoe UI", Arial, sans-serif';
+        ctx.fillText('NOW PROJECTING', w / 2, h * 0.45);
+        ctx.fillStyle = '#99ccff'; ctx.font = '600 20px "Segoe UI", Arial, sans-serif';
+        ctx.fillText('LOAD ANY LOCAL MP4 / WEBM / MOV BELOW', w / 2, h * 0.61);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    function updateDemoReel(now) {
+      if (!usingDemoReel || !demoPlaying || !demoTex || document.hidden) return;
+      if (now - lastDemoDrawMs < (window.innerWidth <= 900 ? 66 : 42)) return;
+      const dt = lastDemoDrawMs ? Math.min(0.12, (now - lastDemoDrawMs) / 1000) : 0.042;
+      lastDemoDrawMs = now;
+      demoTimeSec += dt * speeds[speedIndex];
+      drawDemoReelFrame(demoTimeSec);
+      demoTex.needsUpdate = true;
+      document.getElementById('video-time-display').textContent = `${formatTime(demoTimeSec % 36)} / 0:36`;
+    }
+
+    function createVideoTexture() {
+      const video = document.getElementById('cinema-video');
+      videoTexRef = new THREE.VideoTexture(video);
+      videoTexRef.encoding = THREE.sRGBEncoding;
+      videoTexRef.minFilter = THREE.LinearFilter;
+      videoTexRef.magFilter = THREE.LinearFilter;
+      return createDemoReelCanvas();
+    }
+
+    window.__vcSwitchToVideo = switchScreenToVideo;
+    function switchScreenToVideo(label) {
+      usingDemoReel = false;
+      screenMaterialRef.map = videoTexRef;
+      screenMaterialRef.emissiveMap = videoTexRef;
+      screenMaterialRef.needsUpdate = true;
+      document.getElementById('runner-status').textContent = label;
+      document.getElementById('video-toggle').textContent = '⏸ Pause';
+    }
+
+    // ============================================================
+    //  LIGHTS MODES & LIVE MOVIE-REACTIVE COVE / BEAM
+    // ============================================================
+    function applyLightsMode(mode) {
+      const btn = document.getElementById('lights-toggle');
+      btn.textContent = mode === 'Dark' ? '🎬 Lights: Dark' : (mode === 'Bright' ? '☀️ Lights: Bright' : '💡 Lights: Normal');
+      btn.classList.toggle('dark-active', mode === 'Dark');
+
+      const presets = {
+        Normal: {
+          bg: 0x100808, fog: 0.0046, exp: 1.16, amb: 0.50, hemi: 0.58, house: 1.0, wall: 0.85,
+          spill: 1.15, mid: 0.44, rear: 0.30, bulbs: 3.0, stair: 0.34, stairEm: 1.2, exitInt: 0.35,
+          screenEm: 0.90, glowOp: 0.08, seatEm: 0.12
+        },
+        Bright: {
+          bg: 0x1a1010, fog: 0.0032, exp: 1.26, amb: 0.78, hemi: 0.82, house: 1.75, wall: 1.25,
+          spill: 0.92, mid: 0.28, rear: 0.18, bulbs: 4.0, stair: 0.15, stairEm: 0.6, exitInt: 0.18,
+          screenEm: 0.76, glowOp: 0.04, seatEm: 0.06
+        },
+        Dark: {
+          bg: 0x070405, fog: 0.0064, exp: 1.12, amb: 0.26, hemi: 0.34, house: 0.12, wall: 0.65,
+          spill: 1.90, mid: 0.98, rear: 0.68, bulbs: 0.85, stair: 0.54, stairEm: 1.85, exitInt: 0.48,
+          screenEm: 1.08, glowOp: 0.14, seatEm: 0.14
+        }
+      };
+
+      const p = presets[mode] || presets.Dark;
+      scene.background.setHex(p.bg);
+      scene.fog.density = p.fog;
+      renderer.toneMappingExposure = p.exp;
+      ambientLightRef.intensity = p.amb;
+      hemiLightRef.intensity = p.hemi;
+      allHouseLights.forEach(h => { h.light.intensity = h.base * p.house; });
+      wallLights.forEach(w => { w.light.intensity = w.base * p.wall; });
+      stairPointLights.forEach(l => { l.intensity = p.stair; });
+      exitPointLights.forEach(l => { l.intensity = p.exitInt; });
+
+      baseSpillInt = p.spill; baseMidInt = p.mid; baseRearInt = p.rear;
+      screenSpillRef.intensity = p.spill;
+      screenMidBounceRef.intensity = p.mid;
+      screenRearBounceRef.intensity = p.rear;
+
+      ceilingBulbMatRef.emissiveIntensity = p.bulbs;
+      stairGlowMatRef.emissiveIntensity = p.stairEm;
+      screenMaterialRef.emissiveIntensity = p.screenEm;
+      screenGlowMatRef.opacity = p.glowOp;
+
+      currentSeatEmissive = p.seatEm;
+      MAT.seatStates.crimson.emissiveIntensity = p.seatEm;
+      MAT.seatStates.booked.emissiveIntensity = Math.max(0.03, p.seatEm - 0.02);
+      MAT.seatStates.selected.emissiveIntensity = p.seatEm + 0.14;
+    }
+
+    function updateScreenBounceAndBeam(now) {
+      const mode = lightsModes[lightsModeIndex];
+      const isDark = mode === 'Dark';
+      const video = document.getElementById('cinema-video');
+      const source = usingDemoReel ? demoCanvas : (!videoSampleBlocked && video && video.readyState >= 2 ? video : null);
+
+      if (source && now - lastVideoSampleTime > (window.innerWidth <= 900 ? 380 : 240)) {
+        lastVideoSampleTime = now;
+        try {
+          videoSampleCtx.drawImage(source, 0, 0, 8, 8);
+          const data = videoSampleCtx.getImageData(0, 0, 8, 8).data;
+          let r = 0, g = 0, b = 0;
+          for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; }
+          const n = data.length / 4;
+          targetSpillColor.setRGB(Math.min(1, r / n / 255 + 0.20), Math.min(1, g / n / 255 + 0.14), Math.min(1, b / n / 255 + 0.12));
+        } catch {
+          if (!usingDemoReel) videoSampleBlocked = true;
+          targetSpillColor.setHex(0xffcfa2);
+        }
+        if (usingDemoReel) document.getElementById('video-seek').value = (((demoTimeSec % 36) / 36) * 100).toFixed(1);
+      }
+
+      currentSpillColor.lerp(targetSpillColor, 0.06);
+      screenSpillRef.color.copy(currentSpillColor);
+      screenMidBounceRef.color.copy(currentSpillColor);
+      screenRearBounceRef.color.copy(currentSpillColor).lerp(new THREE.Color(0xe6b8aa), 0.35);
+      screenGlowMatRef.color.copy(currentSpillColor);
+
+      const t = now * 0.001;
+      if (ceilingCoveMatRef) {
+        if (isDark) {
+          ceilingCoveMatRef.emissive.copy(currentSpillColor).lerp(new THREE.Color(0xff5232), 0.35);
+          ceilingCoveMatRef.emissiveIntensity = 0.56 + 0.14 * (0.5 + 0.5 * Math.sin(t * 1.4));
+        } else {
+          ceilingCoveMatRef.emissive.setHex(0xffaa68);
+          ceilingCoveMatRef.emissiveIntensity = mode === 'Bright' ? 1.2 : 0.85;
+        }
+      }
+      rowLedMatRef.emissiveIntensity = isDark ? 1.65 : (mode === 'Bright' ? 0.55 : 1.05);
+
+      const isPlaying = usingDemoReel ? demoPlaying : (video && !video.paused);
+      const modeMult = isDark ? 1.0 : (mode === 'Normal' ? 0.3 : 0.04);
+      const playMult = isPlaying ? 1.0 : 0.22;
+      projectorBeamOuterRef.visible = projectorBeamOn && modeMult > 0.05;
+      projectorBeamCoreRef.visible = projectorBeamOn && modeMult > 0.05;
+      projectorDustRef.visible = projectorBeamOn && isDark;
+
+      if (projectorBeamOn) {
+        projectorBeamOuterRef.material.color.copy(currentSpillColor);
+        projectorBeamOuterRef.material.opacity = 0.15 * modeMult * playMult;
+        projectorBeamCoreRef.material.opacity = 0.10 * modeMult * playMult;
+        projectorLensMatRef.color.copy(currentSpillColor);
+        if (isDark && projectorDustRef.visible && projectorBeamBounds) {
+          const pos = projectorDustRef.geometry.attributes.position.array;
+          for (let i = 0; i < pos.length; i += 3) {
+            pos[i] += projectorDustVel[i]; pos[i + 1] += projectorDustVel[i + 1]; pos[i + 2] += projectorDustVel[i + 2];
+            if (pos[i + 2] < CFG.screenZ + 1.0 || pos[i + 2] > projectorBeamBounds.lensPos.z - 0.5) pos[i + 2] = projectorBeamBounds.lensPos.z - Math.random() * 14;
+            if (Math.abs(pos[i]) > CFG.screenWidth * 0.48) pos[i] = 0;
+            if (pos[i + 1] > CFG.ceilingY - 0.6 || pos[i + 1] < 2.0) pos[i + 1] = 8.8;
+          }
+          projectorDustRef.geometry.attributes.position.needsUpdate = true;
+        }
+      } else {
+        projectorLensMatRef.color.setHex(0x1f1818);
+      }
+    }
+
+    // ============================================================
+    //  CAMERA VIEWS & SEAT POV
+    // ============================================================
+    const CAMERA_VIEWS = {
+      overview:   { pos: new THREE.Vector3(0, 13.2, 16.2),    target: new THREE.Vector3(0, 7.6, -15.0) },
+      allSeats:   { pos: new THREE.Vector3(0, 3.6, -20.5),    target: new THREE.Vector3(0, 7.8, 12.0) },
+      screen:     { pos: new THREE.Vector3(0, 9.0, -5.5),     target: new THREE.Vector3(0, CFG.screenY, CFG.screenZ + 0.2) },
+      projector:  { pos: new THREE.Vector3(3.8, 13.0, 14.2),  target: new THREE.Vector3(0, 13.6, CFG.backWallZ - 0.6) },
+      leftAisle:  { pos: new THREE.Vector3(-7.8, 3.6, -14.0), target: new THREE.Vector3(-7.6, 8.2, 12.0) },
+      rightAisle: { pos: new THREE.Vector3(7.8, 3.6, -14.0),  target: new THREE.Vector3(7.6, 8.2, 12.0) },
+      topDown:    { pos: new THREE.Vector3(0, 48.0, -2.5),    target: new THREE.Vector3(0, 3.0, -3.5) }
+    };
+
+    function flyTo(pos, target, fov = 48) {
+      camera.fov = fov; camera.updateProjectionMatrix();
+      startCamPos.copy(camera.position); startTarget.copy(controls.target);
+      endCamPos.copy(pos); endTarget.copy(target);
+      transitionStart = performance.now(); isTransitioning = true;
+    }
+
+    function setCameraView(name) {
+      const v = CAMERA_VIEWS[name];
+      if (!v) return;
+      const ceil = scene.getObjectByName('auditorium_ceiling');
+      if (ceil) ceil.visible = name !== 'topDown';
+      controls.minDistance = 2.0;
+      controls.maxDistance = name === 'topDown' ? 68 : 54;
+      controls.maxPolarAngle = Math.PI / 1.9;
+      flyTo(v.pos, v.target, 48);
+    }
+
+    function enterSeatPOV(seatGroup) {
+      if (!seatGroup) return;
+      if (selectedSeat && selectedSeat !== seatGroup) applySeatMaterial(selectedSeat, selectedSeat.userData.baseStateKey);
+      selectedSeat = seatGroup; currentPOVSeat = seatGroup; inSeatPOV = true;
+      applySeatMaterial(seatGroup, 'selected');
+      autoOrbit = false; controls.autoRotate = false;
+
+      const d = seatGroup.userData;
+      const eye = new THREE.Vector3(d.eyeX, d.eyeY, d.eyeZ);
+      const aim = new THREE.Vector3(0, CFG.screenY, CFG.screenZ + 0.2);
+      const dist = eye.distanceTo(aim);
+      const ceil = scene.getObjectByName('auditorium_ceiling');
+      if (ceil) ceil.visible = true;
+      controls.minDistance = 0.2; controls.maxDistance = Math.max(4, dist * 1.1); controls.maxPolarAngle = Math.PI * 0.9;
+      flyTo(eye, aim, 60);
+
+      document.getElementById('seat-pov-bar').classList.add('on');
+      document.getElementById('pov-seat-id').textContent = d.seatId;
+      document.getElementById('pov-seat-detail').textContent = `Row ${d.row} · ${d.section} · ${dist.toFixed(1)} m to screen`;
+      document.getElementById('pov-row-label').textContent = `Row ${d.row}`;
+      document.getElementById('seat-info-content').innerHTML = `
+        <div class="field"><span>Seat</span><span class="val">${d.seatId}</span></div>
+        <div class="field"><span>Row</span><span class="val">${d.row} (${d.tier})</span></div>
+        <div class="field"><span>Section</span><span class="val">${d.section}</span></div>
+        <div class="field"><span>Elevation</span><span class="val">${d.elevation.toFixed(2)} m</span></div>
+        <div class="field"><span>Screen Dist</span><span class="val">${dist.toFixed(1)} m</span></div>
+        <div class="field"><span>Status</span><span class="val">${d.isReserved ? 'Reserved (Chart)' : 'Crimson Plush'}</span></div>
+      `;
+    }
+
+    function exitSeatPOV() {
+      if (!inSeatPOV) return;
+      inSeatPOV = false; currentPOVSeat = null;
+      document.getElementById('seat-pov-bar').classList.remove('on');
+      setCameraView('overview');
+    }
+
+    function stepSeat(dir) {
+      if (!currentPOVSeat) return;
+      enterSeatPOV(seats[(seats.indexOf(currentPOVSeat) + dir + seats.length) % seats.length]);
+    }
+
+    function stepRow(dir) {
+      if (!currentPOVSeat) return;
+      const targetRow = THREE.MathUtils.clamp(currentPOVSeat.userData.rowIndex + dir, 0, CFG.totalRows - 1);
+      const candidates = seats.filter(s => s.userData.rowIndex === targetRow);
+      if (!candidates.length) return;
+      candidates.sort((a, b) => Math.abs(a.userData.worldX - currentPOVSeat.userData.worldX) - Math.abs(b.userData.worldX - currentPOVSeat.userData.worldX));
+      enterSeatPOV(candidates[0]);
+    }
+
+    // ============================================================
+    //  EVENT LISTENERS
+    // ============================================================
+    function setupEventListeners() {
+      document.getElementById('enter-btn').addEventListener('click', () => {
+        document.getElementById('home-screen').classList.add('hidden');
+        setTimeout(() => { document.getElementById('home-screen').style.display = 'none'; }, 850);
+      });
+
+      const hudBtn = document.getElementById('hud-toggle-btn');
+      hudBtn.addEventListener('click', () => {
+        const hidden = document.body.classList.toggle('hud-hidden');
+        hudBtn.textContent = hidden ? '☰ Open Nav' : '☰ Hide Nav';
+        hudBtn.setAttribute('aria-expanded', String(!hidden));
+        hudBtn.classList.toggle('is-hidden-state', hidden);
+      });
+
+      document.querySelectorAll('#camera-panel button').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const cam = e.target.dataset.cam;
+          if (inSeatPOV) { inSeatPOV = false; document.getElementById('seat-pov-bar').classList.remove('on'); }
+          if (cam === 'firstRow') enterSeatPOV(seats.find(s => s.userData.row === 'S' && s.userData.seatNumber === 12) || seats[0]);
+          else if (cam === 'middleRow') enterSeatPOV(seats.find(s => s.userData.row === 'J' && s.userData.seatNumber === 12) || seats[Math.floor(seats.length / 2)]);
+          else if (cam === 'lastRow') enterSeatPOV(seats.find(s => s.userData.row === 'A' && s.userData.seatNumber === 11) || seats[seats.length - 1]);
+          else setCameraView(cam);
+          document.querySelectorAll('#camera-panel button').forEach(b => b.classList.remove('active'));
+          e.target.classList.add('active');
+        });
+      });
+
+      document.getElementById('lights-toggle').addEventListener('click', () => {
+        lightsModeIndex = (lightsModeIndex + 1) % lightsModes.length;
+        applyLightsMode(lightsModes[lightsModeIndex]);
+      });
+      document.getElementById('beam-toggle').addEventListener('click', e => {
+        projectorBeamOn = !projectorBeamOn;
+        e.target.textContent = projectorBeamOn ? '📽 Beam: ON' : '📽 Beam: OFF';
+        e.target.classList.toggle('beam-on', projectorBeamOn);
+      });
+      document.getElementById('tint-toggle').addEventListener('click', e => {
+        tintModeIndex = (tintModeIndex + 1) % tintModes.length;
+        e.target.textContent = '🌈 Tint: ' + tintModes[tintModeIndex];
+        screenMaterialRef.color.setHex(tintColors[tintModeIndex]);
+      });
+
+      const video = document.getElementById('cinema-video');
+      const toggleBtn = document.getElementById('video-toggle');
+      const seekInput = document.getElementById('video-seek');
+      const fileInput = document.getElementById('video-file-input');
+
+      toggleBtn.addEventListener('click', () => {
+        if (usingDemoReel) { demoPlaying = !demoPlaying; toggleBtn.textContent = demoPlaying ? '⏸ Pause' : '▶ Play'; }
+        else if (video.paused) { video.play().catch(() => {}); toggleBtn.textContent = '⏸ Pause'; }
+        else { video.pause(); toggleBtn.textContent = '▶ Play'; }
+      });
+      document.getElementById('load-video-btn').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', ev => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        video.src = URL.createObjectURL(file); video.currentTime = 0;
+        video.playbackRate = speeds[speedIndex]; video.muted = mutedState;
+        video.play().then(() => switchScreenToVideo(file.name.slice(0, 22))).catch(() => switchScreenToVideo(file.name.slice(0, 22)));
+      });
+      seekInput.addEventListener('input', () => {
+        if (usingDemoReel) { demoTimeSec = (Number(seekInput.value) / 100) * 36; drawDemoReelFrame(demoTimeSec); demoTex.needsUpdate = true; }
+        else if (video.duration && isFinite(video.duration)) video.currentTime = (Number(seekInput.value) / 100) * video.duration;
+      });
+      video.addEventListener('timeupdate', () => {
+        if (usingDemoReel || !video.duration || !isFinite(video.duration)) return;
+        seekInput.value = ((video.currentTime / video.duration) * 100).toFixed(1);
+        document.getElementById('video-time-display').textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
+      });
+
+      document.getElementById('speed-toggle').addEventListener('click', e => {
+        speedIndex = (speedIndex + 1) % speeds.length; video.playbackRate = speeds[speedIndex];
+        e.target.textContent = '⏩ Speed: ' + speedLabels[speedIndex];
+      });
+      document.getElementById('mute-toggle').addEventListener('click', e => {
+        mutedState = !mutedState; video.muted = mutedState;
+        e.target.textContent = mutedState ? '🔇 Muted' : '🔊 Sound On';
+      });
+      document.getElementById('auto-orbit-btn').addEventListener('click', e => {
+        autoOrbit = !autoOrbit; controls.autoRotate = autoOrbit; controls.autoRotateSpeed = 0.9;
+        e.target.textContent = autoOrbit ? '🎥 Orbit: ON' : '🎥 Orbit: OFF';
+        e.target.classList.toggle('active', autoOrbit);
+      });
+      document.getElementById('seat-pov-toggle').addEventListener('click', () => {
+        if (inSeatPOV) exitSeatPOV();
+        else enterSeatPOV(selectedSeat || seats.find(s => s.userData.row === 'P' && s.userData.seatNumber === 22) || seats[0]);
+      });
+      document.getElementById('zoom-in-btn').addEventListener('click', () => {
+        const dir = new THREE.Vector3().subVectors(controls.target, camera.position).normalize();
+        camera.position.addScaledVector(dir, 3.5); controls.update();
+      });
+      document.getElementById('zoom-out-btn').addEventListener('click', () => {
+        const dir = new THREE.Vector3().subVectors(controls.target, camera.position).normalize();
+        camera.position.addScaledVector(dir, -3.5); controls.update();
+      });
+      document.getElementById('screenshot-btn').addEventListener('click', () => {
+        renderer.render(scene, camera);
+        const a = document.createElement('a'); a.download = 'amutha-3d-screenshot.png';
+        a.href = renderer.domElement.toDataURL('image/png'); a.click();
+      });
+
+      document.getElementById('pov-close').addEventListener('click', exitSeatPOV);
+      document.getElementById('pov-prev').addEventListener('click', () => stepSeat(-1));
+      document.getElementById('pov-next').addEventListener('click', () => stepSeat(1));
+      document.getElementById('pov-row-prev').addEventListener('click', () => stepRow(-1));
+      document.getElementById('pov-row-next').addEventListener('click', () => stepRow(1));
+
+      renderer.domElement.addEventListener('dblclick', ev => {
+        if (ev.target !== renderer.domElement) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(seats, true);
+        if (hits.length) {
+          let obj = hits[0].object;
+          while (obj.parent && !obj.userData.isSeat) obj = obj.parent;
+          if (obj.userData.isSeat) enterSeatPOV(obj);
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (document.hidden) return;
+      const now = performance.now();
+      if (isTransitioning) {
+        let t = Math.min((now - transitionStart) / transitionDuration, 1);
+        t = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        camera.position.lerpVectors(startCamPos, endCamPos, t);
+        controls.target.lerpVectors(startTarget, endTarget, t);
+        if (t >= 1) isTransitioning = false;
+      }
+      controls.update();
+      updateDemoReel(now);
+      updateScreenBounceAndBeam(now);
+
+      const ceil = scene.getObjectByName('auditorium_ceiling');
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -CFG.wallX + 0.9, CFG.wallX - 0.9);
+      camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.9, ceil && !ceil.visible ? 58 : CFG.ceilingY - 0.7);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, CFG.screenZ + 1.0, CFG.backWallZ - 0.9);
+      renderer.render(scene, camera);
+    }
+  
+
+    window.__vcSeatAPI = {
+      getSeats: function () {
+        return (typeof seats !== 'undefined' && Array.isArray(seats)) ? seats.map(function (s) {
+          return {
+            seatId: s.userData.seatId,
+            row: s.userData.row,
+            seatNumber: s.userData.seatNumber,
+            rowIndex: s.userData.rowIndex,
+            isBooked: !!s.userData.isBooked
+          };
+        }) : [];
+      },
+      getCurrent: function () {
+        return (typeof currentPOVSeat !== 'undefined' && currentPOVSeat && currentPOVSeat.userData)
+          ? currentPOVSeat.userData.seatId
+          : null;
+      },
+      enterById: function (id) {
+        if (typeof seats === 'undefined' || !Array.isArray(seats)) return false;
+        const target = seats.find(function (s) { return s.userData && s.userData.seatId === id; });
+        if (target && typeof enterSeatPOV === 'function') {
+          enterSeatPOV(target);
+          return true;
+        }
+        return false;
+      },
+      exitPOV: function () {
+        if (typeof exitSeatPOV === 'function') {
+          exitSeatPOV();
+          return true;
+        }
+        return false;
+      }
+    };
+
+  </script>
+
+  <div id="viewer-admin-modal" role="dialog" aria-modal="true" aria-labelledby="vam-title">
+    <div class="vam-box">
+      <h3 id="vam-title">Admin Login Required</h3>
+      <p>Only Admin can change the theater screen video. Default: <strong>admin</strong> / <strong>admin123</strong></p>
+      <form id="vam-form">
+        <input id="vam-user" type="text" value="admin" autocomplete="username" required>
+        <input id="vam-pass" type="password" placeholder="Admin password" autocomplete="current-password" required>
+        <div class="vam-err" id="vam-err"></div>
+        <div class="vam-actions">
+          <button type="button" id="vam-cancel">Cancel</button>
+          <button type="submit">Login</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script src="admin_store.js"></script>
+  <script>
+    (function () {
+      const THEATER_ID = 'amutha';
+      const loadBtn = document.getElementById('load-video-btn');
+      const lockBtn = document.getElementById('admin-video-lock-btn');
+      const resetBtn = document.getElementById('admin-reset-video-btn');
+      const fileInput = document.getElementById('video-file-input');
+      const videoEl = document.getElementById('cinema-video');
+      const modal = document.getElementById('viewer-admin-modal');
+      const form = document.getElementById('vam-form');
+      const errEl = document.getElementById('vam-err');
+
+      function syncAdminVideoGate() {
+        const isAdm = window.VCAdmin && window.VCAdmin.isAdmin();
+        if (loadBtn) loadBtn.classList.toggle('admin-only-locked', !isAdm);
+        if (resetBtn) resetBtn.classList.toggle('admin-only-locked', !isAdm);
+        if (lockBtn) lockBtn.classList.toggle('admin-only-locked', isAdm);
+      }
+
+      async function applyStoredMedia() {
+        if (!window.VCAdmin) return;
+        const m = await window.VCAdmin.getTheaterMedia(THEATER_ID);
+        const badge = document.getElementById('home-poster-badge');
+        if (badge) {
+          const img = badge.querySelector('img');
+          const title = badge.querySelector('.hp-title');
+          if (m.posterUrl || m.movieTitle) {
+            badge.classList.add('visible');
+            if (m.posterUrl) { img.src = m.posterUrl; badge.classList.add('has-img'); }
+            else { img.removeAttribute('src'); badge.classList.remove('has-img'); }
+            title.textContent = m.movieTitle || 'Now Showing';
+          } else {
+            badge.classList.remove('visible', 'has-img');
+          }
+        }
+        if ((m.videoUrl || m.videoBlob) && videoEl) {
+          const url = m.videoUrl ? m.videoUrl : URL.createObjectURL(m.videoBlob);
+          videoEl.src = url;
+          videoEl.currentTime = 0;
+          videoEl.muted = true;
+          videoEl.play().then(() => {
+            if (typeof window.__vcSwitchToVideo === 'function') window.__vcSwitchToVideo((m.videoName || 'Admin Video').slice(0, 22));
+          }).catch(() => {
+            if (typeof window.__vcSwitchToVideo === 'function') window.__vcSwitchToVideo((m.videoName || 'Admin Video').slice(0, 22));
+          });
+        }
+      }
+
+      if (lockBtn) {
+        lockBtn.addEventListener('click', () => {
+          errEl.textContent = '';
+          document.getElementById('vam-pass').value = '';
+          modal.classList.add('open');
+          document.getElementById('vam-pass').focus();
+        });
+      }
+      if (document.getElementById('vam-cancel')) {
+        document.getElementById('vam-cancel').addEventListener('click', () => modal.classList.remove('open'));
+      }
+      if (modal) {
+        modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+      }
+      if (form) {
+        form.addEventListener('submit', async e => {
+          e.preventDefault();
+          const res = await window.VCAdmin.loginAsync(document.getElementById('vam-user').value, document.getElementById('vam-pass').value);
+          if (res.ok) { modal.classList.remove('open'); syncAdminVideoGate(); }
+          else errEl.textContent = res.error;
+        });
+      }
+      if (fileInput) {
+        fileInput.addEventListener('change', async ev => {
+          if (!window.VCAdmin || !window.VCAdmin.isAdmin()) return;
+          const file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          await window.VCAdmin.setTheaterVideo(THEATER_ID, file, file.name);
+        });
+      }
+      if (resetBtn) {
+        resetBtn.addEventListener('click', async () => {
+          if (!window.VCAdmin || !window.VCAdmin.isAdmin()) return;
+          await window.VCAdmin.clearTheaterVideo(THEATER_ID);
+          location.reload();
+        });
+      }
+
+      window.addEventListener('vc3d-auth-change', syncAdminVideoGate);
+      syncAdminVideoGate();
+      setTimeout(applyStoredMedia, 350);
+    })();
+  </script>
+
+  <script>
+    // VC3D Minimal Unified Controls: Theater Name Hide/Show + Mute Sync + Touch Tap-to-Seat
+    (function () {
+      // 1. Theater name hide/show button (capture phase so it cleanly overrides older nav handlers)
+      const toggleBtn = document.getElementById('hud-toggle-btn');
+      if (toggleBtn && !toggleBtn.dataset.vcBound) {
+        toggleBtn.dataset.vcBound = '1';
+        toggleBtn.textContent = '☰ Hide';
+        toggleBtn.setAttribute('aria-expanded', 'true');
+        toggleBtn.addEventListener('click', function (ev) {
+          ev.stopImmediatePropagation();
+          const hidden = document.body.classList.toggle('vc3d-name-hidden');
+          toggleBtn.textContent = hidden ? '☰ Show' : '☰ Hide';
+          toggleBtn.setAttribute('aria-expanded', String(!hidden));
+        }, true);
+      }
+
+      // 2. Synced Mute/Unmute pill inside .video-controls
+      const origMute = document.getElementById('mute-toggle');
+      const vcBar = document.querySelector('.video-controls');
+      if (vcBar && origMute && !document.getElementById('vc-mute-btn')) {
+        const mBtn = document.createElement('button');
+        mBtn.id = 'vc-mute-btn';
+        mBtn.type = 'button';
+        mBtn.textContent = origMute.textContent || '🔇 Muted';
+        mBtn.addEventListener('click', () => {
+          origMute.click();
+          mBtn.textContent = origMute.textContent;
+        });
+        vcBar.appendChild(mBtn);
+      }
+
+      // 3. Mobile single-tap (<=10px drag) triggers Seat View looking at screen
+      let downX = 0, downY = 0, downTime = 0;
+      window.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'touch') return;
+        downX = e.clientX; downY = e.clientY; downTime = performance.now();
+      }, true);
+      window.addEventListener('pointerup', e => {
+        if (e.pointerType !== 'touch') return;
+        const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (dist > 10 || performance.now() - downTime > 450) return;
+        const canvas = document.querySelector('#canvas-container canvas');
+        if (!canvas || e.target !== canvas) return;
+        canvas.dispatchEvent(new MouseEvent('dblclick', {
+          bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY
+        }));
+      }, true);
+    })();
+  </script>
+  <script id="vc-final-polish-script">
+    (function () {
+      const muteBtn = document.getElementById('vc-final-mute-btn');
+      const videoEl = document.getElementById('cinema-video');
+      const origMuteBtn = document.getElementById('mute-toggle');
+
+      function syncMute() {
+        if (!muteBtn) return;
+        const isMuted = videoEl ? !!videoEl.muted : true;
+        muteBtn.textContent = isMuted ? '🔇 Unmute' : '🔊 Mute';
+        muteBtn.classList.toggle('unmuted', !isMuted);
+        if (origMuteBtn) origMuteBtn.textContent = isMuted ? '🔇 Muted' : '🔊 Sound ON';
+      }
+
+      if (muteBtn) {
+        muteBtn.addEventListener('click', function () {
+          if (videoEl) {
+            videoEl.muted = !videoEl.muted;
+            if (!videoEl.muted) videoEl.play().catch(function () {});
+          }
+          syncMute();
+        });
+      }
+      if (origMuteBtn) {
+        origMuteBtn.addEventListener('click', function () { setTimeout(syncMute, 20); });
+      }
+
+      // Vertical Seat & Row Pill Dock (matches reference image)
+      const dock = document.getElementById('vc-seat-dock');
+      const reopenBtn = document.getElementById('vc-seat-reopen');
+      const closeBtn = document.getElementById('vsd-close-btn');
+      const badgeEl = document.getElementById('vsd-seat-badge');
+      const rowLabelEl = document.getElementById('vsd-row-label');
+      const rowPrev = document.getElementById('vsd-row-prev');
+      const rowNext = document.getElementById('vsd-row-next');
+      const seatPrev = document.getElementById('vsd-seat-prev');
+      const seatNext = document.getElementById('vsd-seat-next');
+
+      let cachedRows = [];
+      let rowsByLetter = {};
+      let activeRow = '';
+      let activeSeatId = '';
+
+      function buildCatalog() {
+        if (!window.__vcSeatAPI) return false;
+        const all = window.__vcSeatAPI.getSeats();
+        if (!all || !all.length) return false;
+        rowsByLetter = {};
+        const order = [];
+        all.forEach(function (s) {
+          if (!rowsByLetter[s.row]) {
+            rowsByLetter[s.row] = [];
+            order.push({ row: s.row, rowIndex: s.rowIndex });
+          }
+          rowsByLetter[s.row].push(s);
+        });
+        order.sort(function (a, b) { return a.rowIndex - b.rowIndex; });
+        cachedRows = order.map(function (o) {
+          rowsByLetter[o.row].sort(function (a, b) { return a.seatNumber - b.seatNumber; });
+          return o.row;
+        });
+        syncFromCurrent();
+        return true;
+      }
+
+      function updateLabels(rowLetter, seatId) {
+        activeRow = rowLetter || '';
+        activeSeatId = seatId || '';
+        if (badgeEl) badgeEl.textContent = activeSeatId || '—';
+        if (rowLabelEl) rowLabelEl.textContent = activeRow ? ('Row ' + activeRow) : 'Row —';
+      }
+
+      function syncFromCurrent() {
+        if (!window.__vcSeatAPI || !cachedRows.length) return;
+        const curId = window.__vcSeatAPI.getCurrent();
+        if (curId) {
+          const matchRow = cachedRows.find(function (r) {
+            return (rowsByLetter[r] || []).some(function (s) { return s.seatId === curId; });
+          });
+          if (matchRow) {
+            updateLabels(matchRow, curId);
+            return;
+          }
+        }
+        const midRow = cachedRows[Math.floor(cachedRows.length / 2)];
+        const list = rowsByLetter[midRow] || [];
+        const midSeat = list[Math.floor(list.length / 2)];
+        updateLabels(midRow, midSeat ? midSeat.seatId : '');
+      }
+
+      function jumpRow(delta) {
+        if (!cachedRows.length && !buildCatalog()) return;
+        let idx = cachedRows.indexOf(activeRow);
+        if (idx < 0) idx = Math.floor(cachedRows.length / 2);
+        const curObj = (rowsByLetter[cachedRows[idx]] || []).find(function (s) { return s.seatId === activeSeatId; });
+        const curNum = curObj ? curObj.seatNumber : 1;
+        const nextIdx = Math.max(0, Math.min(cachedRows.length - 1, idx + delta));
+        const nextRow = cachedRows[nextIdx];
+        const nextList = rowsByLetter[nextRow] || [];
+        if (!nextList.length) return;
+        let best = nextList[0];
+        let bestDiff = Math.abs(best.seatNumber - curNum);
+        nextList.forEach(function (s) {
+          const d = Math.abs(s.seatNumber - curNum);
+          if (d < bestDiff) { bestDiff = d; best = s; }
+        });
+        window.__vcSeatAPI.enterById(best.seatId);
+        updateLabels(nextRow, best.seatId);
+      }
+
+      function jumpSeat(delta) {
+        if (!cachedRows.length && !buildCatalog()) return;
+        const list = rowsByLetter[activeRow] || [];
+        if (!list.length) return;
+        let idx = list.findIndex(function (s) { return s.seatId === activeSeatId; });
+        if (idx < 0) idx = Math.floor(list.length / 2);
+        const nextIdx = (idx + delta + list.length) % list.length;
+        const target = list[nextIdx];
+        window.__vcSeatAPI.enterById(target.seatId);
+        updateLabels(activeRow, target.seatId);
+      }
+
+      if (rowPrev) rowPrev.addEventListener('click', function () { jumpRow(-1); });
+      if (rowNext) rowNext.addEventListener('click', function () { jumpRow(1); });
+      if (seatPrev) seatPrev.addEventListener('click', function () { jumpSeat(-1); });
+      if (seatNext) seatNext.addEventListener('click', function () { jumpSeat(1); });
+
+      if (closeBtn && dock && reopenBtn) {
+        closeBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          dock.classList.add('dock-closed');
+          reopenBtn.classList.add('visible');
+          // Unlock from the current seat and return to free overview camera
+          if (window.__vcSeatAPI && typeof window.__vcSeatAPI.exitPOV === 'function') {
+            window.__vcSeatAPI.exitPOV();
+          }
+        });
+        reopenBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          dock.classList.remove('dock-closed');
+          reopenBtn.classList.remove('visible');
+          buildCatalog();
+        });
+      }
+
+      // Sync badge & row label if user double-clicks a 3D seat
+      setInterval(function () {
+        if (!cachedRows.length) { buildCatalog(); return; }
+        const curId = window.__vcSeatAPI && window.__vcSeatAPI.getCurrent();
+        if (curId && curId !== activeSeatId) {
+          syncFromCurrent();
+          if (dock && reopenBtn && dock.classList.contains('dock-closed')) {
+            dock.classList.remove('dock-closed');
+            reopenBtn.classList.remove('visible');
+          }
+        }
+      }, 400);
+
+      // Auto-sync live server video changes when running with server.py (so everyone sees Admin's latest video)
+      let lastServerVideoKey = null;
+      async function pollServerVideo() {
+        try {
+          if (!window.VCAdmin || !window.VCAdmin.isServerMode || !window.VCAdmin.isServerMode()) return;
+          const m = await window.VCAdmin.getTheaterMedia('amutha');
+          if (!m || !m.videoUrl) return;
+          const key = m.videoUrl + '|' + (m.updatedAt || m.videoName || '');
+          if (lastServerVideoKey === null) {
+            lastServerVideoKey = key;
+            return;
+          }
+          if (key !== lastServerVideoKey && videoEl) {
+            lastServerVideoKey = key;
+            videoEl.src = m.videoUrl + (m.videoUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+            videoEl.muted = true;
+            videoEl.play().then(function () {
+              if (typeof window.__vcSwitchToVideo === 'function') {
+                window.__vcSwitchToVideo((m.videoName || 'Now Playing').slice(0, 22));
+              }
+            }).catch(function () {});
+          }
+        } catch (_err) {}
+      }
+      setInterval(pollServerVideo, 10000);
+
+      const enterBtn = document.getElementById('enter-btn');
+      if (enterBtn) {
+        enterBtn.addEventListener('click', function () {
+          setTimeout(function () {
+            buildCatalog();
+            syncMute();
+          }, 450);
+        });
+      }
+
+      syncMute();
+      setTimeout(buildCatalog, 700);
+      setTimeout(syncMute, 900);
+    })();
+  </script>
+</body>
+</html>
